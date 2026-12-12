@@ -6,7 +6,7 @@
 
 Cerebri is a proposed, risk-adaptive software engineering methodology for OpenCode. It combines architectural thinking, simplicity, disciplined implementation, empirical verification and independent review under one lifecycle.
 
-**Status: M0 Genesis — documentation and research only.** No installer, runtime, skills package or validated performance claims exist yet. M1 requires owner approval and representative baseline tasks.
+**Status: M1 Baseline — discovery complete; baseline preparation pending.** No installer, runtime, skills package or validated performance claims exist yet. See [M1 discovery decisions and candidate cases](docs/M1-BASELINE.md). No implementation authorized.
 
 ## Engineering disciplines
 

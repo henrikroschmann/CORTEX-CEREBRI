@@ -1,6 +1,6 @@
 # Agent instructions
 
-M0 Genesis: documentation only. Do not start implementation without the owner approving M1.
+M1 Baseline: discovery complete; evaluation preparation only. Do not start implementation without owner approval of the M1 exit gate and M2. Read docs/M1-BASELINE.md for confirmed owner choices.
 
 Read README.md, docs/ENGINEERING-CONSTITUTION.md, docs/ROADMAP.md and the relevant ADR. Consult the upstream analysis, adversarial review and evaluation strategy before proposing changes.
 
