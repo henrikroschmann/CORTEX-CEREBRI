@@ -1,0 +1,34 @@
+{
+  "status": "proposed-not-installed",
+  "date": "2026-12-12",
+  "opencode": {
+    "version": "2.5.1",
+    "repository": "anomalyco/opencode",
+    "commit": "d98c6c183c72d0f9aa66108721b2a27c04936df2",
+    "tree": "8b1dd24541dbd1f9e82efed1aa6778fb265bf5de",
+    "linuxX64Asset": {
+      "name": "opencode-linux-x64.tar.gz",
+      "publishedSha256": "44fb9fb3de611c98ea42a1f5b5fc016952044f69afafd392b86f867b64291def",
+      "downloadVerified": false
+    }
+  },
+  "superpowers": {
+    "version": "7.0.2",
+    "repository": "obra/superpowers",
+    "tagObject": "c62ffea8267a70de07583e153544d355b6748a56",
+    "commit": "22f0b463e7a5e579904dd6211a520321035526f7",
+    "tree": "8fddc972a73e9af7501442df0e638d8e29842b6b",
+    "installedVerified": false
+  },
+  "model": null,
+  "ownerApproval": false,
+  "freezeComplete": false,
+  "e02Excluded": "Identical fixed script included in pinned Superpowers package",
+  "e02bCandidate": {
+    "repository": "henrikroschmann/recall-a-palooza",
+    "baseCommit": "30eefd53f2c67f4c9e54b8d522edc59c8237ed44",
+    "baseTree": "cadef75b4633c835e173056ad2870008f221225a",
+    "reference": "efe03fedabcafe7d3d92f78a8f1ffffd99b08ca2",
+    "status": "proposed-static-only"
+  }
+}
