@@ -6,7 +6,7 @@
 
 Cerebri is an experimental, risk-adaptive software engineering methodology for OpenCode. It combines architectural thinking, simplicity, disciplined implementation, empirical verification and independent review under one lifecycle.
 
-**Status: 0.1.0-alpha.2 — original native OpenCode V2 candidate on an experimental branch.** M1.3 environment freeze remains blocked; no comparative or live host claims. Eight core skills now have sixteen on-demand engineering references. See [knowledge synthesis](docs/KNOWLEDGE-SYNTHESIS.md), [alpha setup and limitations](docs/ALPHA.md), [verification](docs/ALPHA-VERIFICATION.md), [M1 qualification](docs/M1.3-QUALIFICATION.md).
+**Status: 0.1.0-alpha.3 — managed engineering lifecycle on an experimental branch.** M1.3 environment freeze remains blocked; no comparative or live host claims. Eight core skills, sixteen references and native phase gates. See [Operation Lifecycle](docs/LIFECYCLE.md), [alpha setup](docs/ALPHA.md), [verification](docs/LIFECYCLE-VERIFICATION.md) and [knowledge synthesis](docs/KNOWLEDGE-SYNTHESIS.md).
 
 ## Engineering disciplines
 
@@ -18,7 +18,7 @@ Cerebri is an experimental, risk-adaptive software engineering methodology for O
 | [Pstack](https://github.com/cursor/plugins/tree/main/pstack) | Evidence and controlled experiments |
 | [Thermos](https://github.com/cursor/plugins/tree/main/thermos) | Independent correctness and structural review |
 
-Understand → Architect → Plan → Implement → Prove → Challenge → Ship. Scale ceremony to risk; keep one workflow authority. The candidate owns original skills and native OpenCode orchestration; Superpowers remains a comparator, not a runtime dependency. See [ADR 0002](docs/adr/0002-original-native-plugin.md).
+Discover → Plan → Implement → Validate → Challenge → Deliver; failed checks and material findings return to bounded remediation. Scale ceremony to risk; keep one workflow authority. The candidate owns original skills and native OpenCode orchestration; Superpowers remains a comparator, not a runtime dependency. See [ADR 0002](docs/adr/0002-original-native-plugin.md).
 
 ## Genesis documents
 

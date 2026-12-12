@@ -1,6 +1,6 @@
-# Alpha.3 lifecycle verification — staging
+# Alpha.3 lifecycle verification
 
-Executed generated core, adapter and controller bodies with explicit imports in V8, mock storage/session/tool registry and injected fingerprint/hash. No real OpenCode host. Real Node/Git evidence test executed separately; blob verification pending. Existing knowledge filesystem tests not rerun here.
+Executed generated core, adapter and controller bodies with explicit imports in V8, mock storage/session/tool registry and injected fingerprint/hash. No real OpenCode host. Real Node/Git evidence test executed separately (Node 22.16.0, Git 2.47.3, temporary repository). Verified both source and test blob identities against GitHub: core/evidence.js 1e384bcac73d3cfe987aa3da5e1fe2cd3ab45483, tests/evidence.test.js 1d7718449bacf606effa72a78df7bf189080396f. One real Node test passed; it covers staged, modified, deleted and nonignored untracked content, ignored file exclusion, stable hash, root constraint and symlink rejection. Existing knowledge filesystem tests not rerun here.
 
 - PASS — fast has no specialists
 - PASS — standard requires independent critic
@@ -51,4 +51,4 @@ Executed generated core, adapter and controller bodies with explicit imports in 
 - PASS — adapter authenticates critic child and invalidates after review mutation
 - PASS — adapter performs feedback then revalidation and independent review
 
-Total: 48/48. Staging only; do not promote unless failures resolved.
+Total: 48/48 V8 core/adapter contract checks, plus 1/1 real Node/Git filesystem test. Core 17/17 rerun after final routing-status addition. Not full npm test; existing knowledge filesystem suite not rerun. No OpenCode binary, installed SDK, actual host hooks, model execution or OS sandbox tested. No baseline trial or release gate closure. See LIFECYCLE.md for native smoke tests. M1.3 remains blocked.

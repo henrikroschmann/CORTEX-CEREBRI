@@ -184,7 +184,7 @@ export function phasePermission(f,action,resources=[]) {
 }
 export function describeFlow(f) {
   if(!f)return {phase:"not-started",verified:false};
-  return {id:f.id,phase:f.phase,profile:f.decision?.profile??null,scope:f.plan?.scope??null,
+  return {id:f.id,phase:f.phase,profile:f.decision?.profile??null,routing:f.decision,scope:f.plan?.scope??null,
     plan:f.plan,approvalToken:f.phase==="approval"?approvalToken(f):null,
     candidate:f.candidate,checks:f.evidence,review:f.review,lastFailure:f.lastFailure,attempts:f.attempts,
     continuations:f.continuations,reason:f.reason,verified:f.verified,verifiedAt:f.verifiedAt,
