@@ -2,35 +2,35 @@
 export const catalog = [
   {
     "id": "understand",
-    "description": "Establish intent, scope and observable acceptance conditions."
+    "description": "Resolve intent, domain ambiguity, scope and observable acceptance conditions."
   },
   {
     "id": "investigate",
-    "description": "Discover existing capabilities and affected paths before adding code."
+    "description": "Trace existing capabilities, reuse opportunities, callers and impact before writing code."
   },
   {
     "id": "design",
-    "description": "Choose the simplest coherent design that protects actual invariants."
+    "description": "Design deep cohesive modules, compare interfaces and protect actual invariants."
   },
   {
     "id": "plan",
-    "description": "Translate the chosen approach into bounded verifiable slices."
+    "description": "Plan bounded vertical slices, safe delegation and verifiable increments."
   },
   {
     "id": "implement",
-    "description": "Deliver the smallest complete change with disciplined tests."
+    "description": "Deliver the smallest complete change with behavioral tests and safe refactoring."
   },
   {
     "id": "diagnose",
-    "description": "Find a supported root cause before changing behavior."
+    "description": "Trace root cause, test falsifiable hypotheses and stop failed-fix loops."
   },
   {
     "id": "verify",
-    "description": "Establish actual behavior with reproducible checks and experiments."
+    "description": "Prove behavior with fresh evidence, controlled benchmarks and regression checks."
   },
   {
     "id": "challenge",
-    "description": "Independently challenge correctness, risk and unnecessary complexity."
+    "description": "Independently challenge correctness, security, architecture and unnecessary complexity."
   }
 ];
 export const roles = {
@@ -143,7 +143,7 @@ export function classify(input) {
 
 export function rulesFor(id,role){
  const rule=(action,resource,effect)=>({action,resource,effect});
- const r=[rule("*","*","deny"),...["read","glob","grep"].map(a=>rule(a,"*","allow")),...role.skills.map(s=>rule("skill","cerebri-"+s,"allow"))];
+ const r=[rule("*","*","deny"),...["read","glob","grep"].map(a=>rule(a,"*","allow")),...role.skills.map(s=>rule("skill","cerebri-"+s,"allow")),rule("cerebri_knowledge","*","allow")];
  if(id==="cerebri"||id==="cerebri-implementer")r.push(rule("edit","*","allow"),rule("shell","*","ask"));
  if(id==="cerebri")r.push(rule("question","*","allow"),rule("cerebri_route","*","allow"),rule("cerebri_status","*","allow"),...["architect","investigator","implementer","critic"].map(s=>rule("subagent","cerebri-"+s,"allow")));
  r.push(rule("external_directory","*","deny"),rule("execute","*","deny"));
@@ -168,7 +168,7 @@ export function checkPermission(event,state){
  const deny=reason=>{event.effect="deny";event.message=reason};
  const a=event.action;
  const resources=event.resources??[];
- if(["read","glob","grep"].includes(a))return;
+ if(["read","glob","grep","cerebri_knowledge"].includes(a))return;
  if(a==="skill"){if(resources.length&&resources.every(s=>role.skills.includes(s.replace(/^cerebri-/,""))&&s.startsWith("cerebri-")))return;return deny("Cerebri skill not allowed for this role.");}
  if(event.agent==="cerebri"){
    if(["question","cerebri_route","cerebri_status"].includes(a))return;

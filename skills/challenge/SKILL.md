@@ -1,7 +1,24 @@
 ---
 name: cerebri-challenge
-description: "Independently challenge correctness, risk and unnecessary complexity."
+description: "Independently challenge correctness, security, architecture and unnecessary complexity."
 ---
 # Challenge
 
-Inspect requirements, actual candidate diff, relevant code and tests before accepting the implementer's narrative. Seek violated invariants, security/data-integrity issues, regressions, missing verification, avoidable duplication and unjustified abstractions. Review changes within scope; unrelated existing debt is advisory. For each finding give severity, file or observation, concrete consequence, evidence, uncertainty and smallest scoped remedy. Blocker is a concrete correctness/security/policy issue; major is material structural regression; advisory and preference do not block by themselves. Return APPROVED, CHANGES_REQUIRED or BLOCKED for the inspected artifact only. Do not edit code or claim human approval.
+**Activate:** Activate for independent review of substantive changes, consequential decisions or explicit reviews.
+
+## Method
+
+1. Read requirements, actual candidate diff, relevant callers and observed checks. Establish artifact identity and scope.
+2. Seek a simpler formulation: removable layers, repeated policy, wrong ownership, leaked knowledge, optionality, state/branch growth and unjustified dependencies. Distinguish valuable deep modules from pass-through wrappers.
+3. Challenge correctness, failures, trust boundaries and evidence; Deep risk warrants structural and correctness/security lenses.
+4. Provide severity, location, requirement/principle, concrete consequence, evidence, uncertainty and smallest scoped remedy. Existing unrelated debt advisory; preferences not blockers.
+5. Return APPROVED, CHANGES_REQUIRED or BLOCKED for inspected artifact only. Missing mandatory evidence blocks approval; later relevant changes invalidate it. Critic does not edit, execute shell or authorize release.
+
+## On-demand knowledge
+
+Call cerebri_knowledge with a single exact topic ID when its trigger applies. Do not load all references by default.
+
+- challenge/structural-simplification — Find concrete opportunities to eliminate complexity and improve ownership.
+- challenge/correctness-risk — Independent contract, security, state and evidence challenge.
+
+**Exit:** Independent actionable verdict and remaining uncertainty. No unrelated rewrite.

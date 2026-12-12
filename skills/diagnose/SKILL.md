@@ -1,7 +1,23 @@
 ---
 name: cerebri-diagnose
-description: "Find a supported root cause before changing behavior."
+description: "Trace root cause, test falsifiable hypotheses and stop failed-fix loops."
 ---
 # Diagnose
 
-Reproduce the symptom with the smallest reliable case and establish expected versus actual behavior. Trace the boundary where they diverge. Form a falsifiable hypothesis; test one variable at a time using existing logs or diagnostic tools. Record evidence that would disprove it. Fix the root cause within scope and add a regression check. If two attempts fail or evidence is inconclusive, stop repeating guesses, summarize evidence and ask the lead for a new decision. Never hide a symptom by weakening checks.
+**Activate:** Activate for unexpected behavior, test failures, regressions or repeated failed fixes.
+
+## Method
+
+1. Establish expected/actual behavior, error, environment and reproduction; distinguish setup failure.
+2. Trace symptom backward to first invalid value/state. Compare working paths, boundaries and recent changes. Avoid sensitive logs.
+3. Form one falsifiable hypothesis and run the smallest discriminating check under approved permissions. Do not stack guesses.
+4. Reproduce regression, correct canonical owner and verify symptom/regressions. On failed attempt, record what it disproved and reinvestigate. After two failed attempts for the same finding stop and escalate; cap is not runtime-enforced.
+
+## On-demand knowledge
+
+Call cerebri_knowledge with a single exact topic ID when its trigger applies. Do not load all references by default.
+
+- diagnose/causal-tracing — Backwards root cause tracing, boundary instrumentation and hypotheses.
+- diagnose/failure-escalation — Stop speculative attempts; distinguish environment, test and architectural failure.
+
+**Exit:** Supported root cause and scoped fix, or uncertainty/blocker. Read-only roles propose checks for lead.

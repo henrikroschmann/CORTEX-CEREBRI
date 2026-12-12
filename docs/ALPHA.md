@@ -1,4 +1,4 @@
-# Cerebri 0.1.0-alpha.1 — first native integration
+# Cerebri 0.1.0-alpha.2 — first native integration
 
 Status: experimental branch, not published, not host-qualified. The owner authorized implementation while M1 remains blocked. This is a candidate for later comparative evaluation, not evidence that Cerebri is better.
 
@@ -31,3 +31,8 @@ The dependency-free contract suite exercises actual core/adapter functions with 
 Original skill prose and implementation were authored for Cerebri, informed by the architectural ideas in Matt Pocock's skills, Superpowers, Ponytail, Pstack and Thermos. See UPSTREAM-ANALYSIS.md for upstream links. No upstream package installed or skill file copied. License/notice audit is required before public distribution. Package private=true; no publication.
 
 Pinned host contract references: [server plugin API](https://github.com/anomalyco/opencode/blob/d98c6c183c72d0f9aa66108721b2a27c04936df2/services/site/src/docs/content/build/plugins/server.mdx), [plugin loading](https://github.com/anomalyco/opencode/blob/d98c6c183c72d0f9aa66108721b2a27c04936df2/services/site/src/docs/content/build/plugins/index.mdx), [permissions](https://github.com/anomalyco/opencode/blob/d98c6c183c72d0f9aa66108721b2a27c04936df2/services/site/src/docs/content/permissions.mdx). Native SDK contract inspected at exact commit; no SDK typecheck or runtime test performed.
+
+
+## Alpha.2 knowledge expansion
+
+Eight expanded skills and sixteen on-demand references. The third tool, cerebri_knowledge, accepts an exact topic ID and checks role access. No automatic reference injection; source notices and pins in [knowledge synthesis](KNOWLEDGE-SYNTHESIS.md). Verify real host registration, allowed retrieval and denial for an unrelated role before use. Run npm test and npm run check; see [knowledge verification](KNOWLEDGE-VERIFICATION.md). Earlier alpha.1 verification is historical. No benchmark or host qualification claim.

@@ -1,7 +1,23 @@
 ---
 name: cerebri-implement
-description: "Deliver the smallest complete change with disciplined tests."
+description: "Deliver the smallest complete change with behavioral tests and safe refactoring."
 ---
 # Implement
 
-Work inside the agreed boundary. For testable new behavior or a defect, first establish a failing behavioral check when feasible, implement the smallest complete correction, then run relevant regressions. For changes not suited to test-first, explain why and obtain observable evidence. Reuse existing code and patterns; remove needless duplication, not unrelated legacy code. Preserve failure paths, security, accessibility and data integrity. Avoid broad formatting, dependencies and speculative abstractions. Review the final diff and identify what actually changed.
+**Activate:** Activate for authorized writable work after necessary investigation.
+
+## Method
+
+1. Inspect affected callers and reuse existing mechanisms. Choose the smallest complete correction.
+2. For testable nontrivial behavior, establish a meaningful failing check before the fix; confirm expected failure, implement, rerun it and nearby regressions. For behavior-preserving refactors, characterize baseline first.
+3. Keep changes scoped, readable and cohesive. Remove needless code instead of adding speculative wrappers/options. Preserve error handling, trust boundaries, accessibility, data integrity and contracts.
+4. Refactor while checks stay green; do not weaken acceptance or edit independent graders. Report blocked checks. Inspect actual diff and required affected paths. Avoid unrelated formatting/dependencies or deleting user work. Hand off to verify and challenge as routed.
+
+## On-demand knowledge
+
+Call cerebri_knowledge with a single exact topic ID when its trigger applies. Do not load all references by default.
+
+- implement/test-driven-change — Discriminating red-green tests, refactoring and countermeasures.
+- implement/simplicity-refactor — Complete minimal change, scope, justified abstractions and refactors.
+
+**Exit:** Candidate and actual evidence or explicit blockers. No autonomous release/commit/push.
