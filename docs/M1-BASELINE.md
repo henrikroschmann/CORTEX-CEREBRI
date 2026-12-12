@@ -2,6 +2,8 @@
 
 Date: 2026-12-12. Status: discovery complete (10/10 owner answers); baseline preparation pending. This is a documentation milestone, not an implementation authorization or an empirical result.
 
+**M1.2 update:** [Evaluation case design](M1.2-EVALUATION-CASES.md) supersedes the preliminary case list below with verified commit/tree identities, replaces the already-solved Hermes task, and narrows Operation Ground Truth. The original list is retained as historical rationale.
+
 ## Owner decisions
 
 | Question | Confirmed answer |
