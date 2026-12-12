@@ -4,9 +4,9 @@
 
 *Think deeper. Build less. Prove more.*
 
-Cerebri is a proposed, risk-adaptive software engineering methodology for OpenCode. It combines architectural thinking, simplicity, disciplined implementation, empirical verification and independent review under one lifecycle.
+Cerebri is an experimental, risk-adaptive software engineering methodology for OpenCode. It combines architectural thinking, simplicity, disciplined implementation, empirical verification and independent review under one lifecycle.
 
-**Status: M1 Baseline — partial grader qualification; environment freeze blocked.** No installer, runtime, skills package or validated performance claims exist yet. See [M1 discovery](docs/M1-BASELINE.md), [M1.2 evaluation case design](docs/M1.2-EVALUATION-CASES.md) and [M1.3 partial qualification](docs/M1.3-QUALIFICATION.md). No implementation authorized.
+**Status: 0.1.0-alpha.1 — original native OpenCode V2 candidate on an experimental branch.** M1.3 environment freeze remains blocked; no comparative or live host claims. See [alpha setup and limitations](docs/ALPHA.md), [verification](docs/ALPHA-VERIFICATION.md), [M1 qualification](docs/M1.3-QUALIFICATION.md).
 
 ## Engineering disciplines
 
@@ -18,7 +18,7 @@ Cerebri is a proposed, risk-adaptive software engineering methodology for OpenCo
 | [Pstack](https://github.com/cursor/plugins/tree/main/pstack) | Evidence and controlled experiments |
 | [Thermos](https://github.com/cursor/plugins/tree/main/thermos) | Independent correctness and structural review |
 
-Understand → Architect → Plan → Implement → Prove → Challenge → Ship. Scale ceremony to risk; keep one workflow authority. The initial hypothesis is a thin overlay on Superpowers, not a new execution engine.
+Understand → Architect → Plan → Implement → Prove → Challenge → Ship. Scale ceremony to risk; keep one workflow authority. The candidate owns original skills and native OpenCode orchestration; Superpowers remains a comparator, not a runtime dependency. See [ADR 0002](docs/adr/0002-original-native-plugin.md).
 
 ## Genesis documents
 
