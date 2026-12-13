@@ -1,12 +1,12 @@
 # Roadmap and owner gates
 
-M0 documentation only. Proposed gates, not completed milestones or authorization for future work.
+Owner approved original native candidate implementation in an experimental branch (ADR 0002). M1 remains blocked; no later milestone is certified complete.
 
 | Milestone | Work | Exit evidence |
 | --- | --- | --- |
 | M0 Genesis | charter, constitution, upstream analysis, adversarial review, evaluation protocol, provisional ADR | documents committed, links checked, unresolved assumptions explicit; owner approval to proceed |
 | M1 Baseline | discovery interview; five real failure cases; freeze tasks/graders/versions/budgets; baseline; dependency/license audit | reproducible baseline, approved evaluation criteria and pinned inventory; owner go/no-go |
-| M2 Composition | isolated minimal config; retain Superpowers implementation; integrate design/simplicity incrementally; Pstack evidence; advisory reviewer | matched smoke runs for feature, bug, refactor; no competing authority; review calibration |
+| M2 Composition | original cohesive skill contracts and roles; upstream mechanisms as research; independent review | matched smoke runs for feature, bug, refactor; no competing authority; review calibration |
 | M3 Native integration | necessary default routing, bootstrap/handoff, permission controls, commands, evidence recording, bounded loops, install/uninstall prototype | automatic behavior, interruption recovery, isolated config and tested reviewer restrictions |
 | M4 Validation | comparative trials, ablations, hidden graders, changeability, failure injection, independent review and trusted CI design | results against predeclared thresholds; explicit retained/removed components; owner decides mandatory review and overlay vs derivative |
 | M5 Release | audited license/attribution, pinning, versioning, reproducible install/update/rollback/doctor, security/provider policy | reproducible release, no unresolved blockers, owner approves distribution |
@@ -25,6 +25,6 @@ Primary pain and examples, autonomy, latency/cost, owner gate semantics, install
 
 ## Stop conditions
 
-No plugin code, executable workflows, installers, dependencies, CI or branch protection changes during M0. Do not progress when evidence is blocked. Remove capabilities lacking measured utility or introducing unacceptable risk. Standalone/custom runtime requires specific evidence that native overlay is insufficient. Advanced infrastructure out of scope until separate ADR and owner approval.
+M0 was documentation only. Owner authorized alpha implementation as a separate experimental branch while M1 is blocked; do not run comparative trials or promote the alpha until the relevant gates pass. Remove capabilities lacking measured utility or introducing unacceptable risk. Standalone/custom runtime requires specific evidence that native overlay is insufficient. Advanced infrastructure out of scope until separate ADR and owner approval.
 
-Next: owner reviews Genesis and answers first discovery question in ADVERSARIAL-REVIEW.md; collect five actual failure cases for baseline.
+Next: qualify the native alpha on the pinned host, close M1.3 baseline blockers, then measure matched trials. No merge or release authorization.

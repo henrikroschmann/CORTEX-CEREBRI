@@ -1,6 +1,6 @@
 # ADR 0001 — Start with a thin OpenCode overlay
 
-Date: 2026-12-12. Status: Proposed; owner approval pending. No implementation authorized.
+Date: 2026-12-12. Status: Superseded for the candidate product by [ADR 0002](0002-original-native-plugin.md). Retained as historical rationale and simpler comparator.
 
 ## Context
 

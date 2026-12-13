@@ -1,0 +1,100 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createLifecycle } from "../plugin/lifecycle.js";
+
+const A="sha256:"+"a".repeat(64),B="sha256:"+"b".repeat(64);
+const risk={intent:"change",clear:true,localized:true,consequential:false,crossBoundary:false,empirical:false,needsDiagnosis:false,independentWork:false};
+const plan={type:"planned",scope:"one behavior",steps:["change one behavior"],acceptance:["observable result"],checks:[{id:"test",command:"npm test"}]};
+const lead={agent:"cerebri",sessionID:"root"};
+function fixture(){
+ const store=new Map(),notices=[],interrupts=[];let artifact=A;
+ const ctx={options:{},location:{directory:"/repo"},storage:{get:async k=>store.has(k)?JSON.parse(JSON.stringify(store.get(k))):undefined,set:async(k,v)=>store.set(k,JSON.parse(JSON.stringify(v)))},
+  session:{get:async({sessionID})=>({id:sessionID,agent:sessionID==="child"?"cerebri-critic":"cerebri",...(sessionID==="child"?{parentID:"root"}:{}),location:{directory:"/repo"}}),
+   synthetic:async x=>notices.push(x),interrupt:async x=>interrupts.push(x)}};
+ const deps={capture:async()=>artifact,hash:()=>B,now:()=>"now"};
+ return {ctx,deps,notices,interrupts,setArtifact:x=>artifact=x,create:()=>createLifecycle(ctx,deps)};
+}
+async function setup(l,r=risk){
+ await l.onPrompt({sessionID:"root",messageID:"message",prompt:{text:"fix it"}});
+ await l.route(r,lead);await l.step({type:"discovered",summary:"path",reuse:"helper"},lead);await l.step(plan,lead);
+}
+async function shell(l,exitCode=0,extra={}){
+ const e={agent:"cerebri",sessionID:"root",tool:"shell",id:"call",input:{command:"npm test"}};
+ await l.before(e);await l.after({...e,status:"completed",result:{output:{exitCode,output:"actual output",...extra}}});
+}
+async function launch(l){
+ const e={agent:"cerebri",sessionID:"root",tool:"subagent",id:"review",input:{agent:"cerebri-critic"}};
+ await l.before(e);
+ const p={agent:"cerebri",sessionID:"root",action:"subagent",resources:["cerebri-critic"],effect:"allow"};await l.permission(p);assert.equal(p.effect,"allow");
+ await l.after({...e,status:"completed",result:{output:{sessionID:"child",status:"running"}}});
+}
+test("adapter observes structured shell outputs and finishes only at idle",async()=>{
+ const x=fixture(),l=x.create();await setup(l);
+ await l.step({type:"candidate"},lead);await shell(l);
+ assert.equal((await l.status("root")).phase,"ready");
+ await l.idle({sessionID:"root",background:[{kind:"shell"}]});assert.equal((await l.status("root")).verified,false);
+ await l.idle({sessionID:"root",background:[]});assert.equal((await l.status("root")).verified,true);
+ assert.equal(x.notices.length,1);await l.idle({sessionID:"root",background:[]});assert.equal(x.notices.length,1);
+});
+test("adapter denies premature edits and unplanned validation commands",async()=>{
+ const x=fixture(),l=x.create();await l.onPrompt({sessionID:"root",messageID:"m",prompt:{text:"fix"}});
+ const e={agent:"cerebri",sessionID:"root",action:"edit",resources:["src/a"],effect:"allow"};await l.permission(e);assert.equal(e.effect,"deny");
+ await l.route(risk,lead);await l.step({type:"discovered",summary:"path",reuse:"helper"},lead);await l.step(plan,lead);
+ await l.step({type:"candidate"},lead);
+ await assert.rejects(l.before({agent:"cerebri",sessionID:"root",tool:"shell",id:"x",input:{command:"echo pass"}}));
+ await assert.rejects(l.before({agent:"cerebri",sessionID:"root",tool:"shell",id:"x",input:{command:"npm test",background:true}}));
+ await shell(l,0,{shellID:"background"});assert.equal((await l.status("root")).phase,"blocked");
+});
+test("adapter restart denies writes until explicit replan; old approval is not reused",async()=>{
+ const x=fixture(),l=x.create();await setup(l,{...risk,consequential:true});const token=(await l.status("root")).approvalToken;
+ await l.control("root","approve",token);const recovered=x.create();
+ const e={agent:"cerebri",sessionID:"root",action:"edit",resources:["src/a"],effect:"allow"};await recovered.permission(e);assert.equal(e.effect,"deny");
+ await recovered.control("root","resume");assert.equal((await recovered.status("root")).phase,"discover");
+ await recovered.route({...risk,consequential:true},lead);await recovered.step({type:"discovered",summary:"x",reuse:"y"},lead);await recovered.step(plan,lead);
+ await assert.rejects(recovered.control("root","approve",token));
+});
+test("adapter authenticates critic child and invalidates after review mutation",async()=>{
+ const x=fixture(),l=x.create();await setup(l,{...risk,localized:false});await l.step({type:"candidate"},lead);await shell(l);await launch(l);
+ await assert.rejects(l.review({verdict:"APPROVED",findings:[]},lead));
+ await l.review({verdict:"APPROVED",findings:[]},{agent:"cerebri-critic",sessionID:"child"});
+ x.setArtifact(B);await l.idle({sessionID:"root",background:[]});assert.equal((await l.status("root")).phase,"blocked");
+});
+test("adapter performs feedback then revalidation and independent review",async()=>{
+ const x=fixture(),l=x.create();await setup(l,{...risk,localized:false});await l.step({type:"candidate"},lead);await shell(l,1);
+ assert.equal((await l.status("root")).phase,"implement");
+ x.setArtifact(B);await l.step({type:"candidate"},lead);await shell(l);await launch(l);
+ await l.review({verdict:"APPROVED",findings:[]},{agent:"cerebri-critic",sessionID:"child"});
+ await l.idle({sessionID:"root",background:[{kind:"subagent",childSessionID:"child"}]});assert.equal((await l.status("root")).verified,false);
+ await l.idle({sessionID:"root",background:[]});assert.equal((await l.status("root")).verified,true);
+});
+test("owner clarification pauses and cancellation interrupts without resuming",async()=>{
+ const x=fixture(),l=x.create();await setup(l);await l.onPrompt({sessionID:"root",messageID:"clarify",prompt:{text:"different detail"}});
+ assert.equal((await l.status("root")).phase,"paused");await l.control("root","cancel");assert.equal(x.interrupts.length,1);
+ assert.equal(x.notices.at(-1).resume,false);await l.idle({sessionID:"root",background:[]});assert.equal((await l.status("root")).phase,"cancelled");
+});
+test("unrelated agent and existing denies remain untouched",async()=>{
+ const x=fixture(),l=x.create();const e={agent:"build",sessionID:"root",action:"edit",effect:"allow"};await l.permission(e);assert.equal(e.effect,"allow");
+ const denied={agent:"cerebri",sessionID:"root",action:"edit",effect:"deny"};await l.permission(denied);assert.equal(denied.effect,"deny");
+ const worker={agent:"cerebri-implementer",sessionID:"root",action:"edit",effect:"allow"};await l.permission(worker);assert.equal(worker.effect,"deny");
+});
+test("command does not authorize actions before prompt admission",async()=>{
+ const x=fixture(),l=x.create();await l.startCommand("root","flow","plan","request");
+ await assert.rejects(l.route({...risk,intent:"plan"},lead));
+ await l.onPrompt({sessionID:"root",messageID:"m",prompt:{text:"request"}});
+ await assert.rejects(l.route(risk,lead));await l.route({...risk,intent:"plan"},lead);
+});
+test("background work prevents premature idle continuation and missing verdict blocks",async()=>{
+ const x=fixture(),l=x.create();await setup(l,{...risk,localized:false});await l.step({type:"candidate"},lead);await shell(l);await launch(l);
+ await l.idle({sessionID:"root",background:[{kind:"subagent"}]});assert.equal(x.notices.length,0);
+ await l.idle({sessionID:"root",background:[]});assert.equal((await l.status("root")).phase,"blocked");
+});
+test("stale candidate at check start blocks rather than authorizing shell",async()=>{
+ const x=fixture(),l=x.create();await setup(l);await l.step({type:"candidate"},lead);x.setArtifact(B);
+ await assert.rejects(l.before({agent:"cerebri",sessionID:"root",tool:"shell",id:"call",input:{command:"npm test"}}));
+ assert.equal((await l.status("root")).phase,"blocked");
+});
+test("manual continuation opt-out and context restore",async()=>{
+ const x=fixture();x.ctx.options.autoContinue=false;const l=x.create();await setup(l);
+ await l.idle({sessionID:"root",background:[]});assert.equal(x.notices.length,0);
+ const e={sessionID:"root",agent:"cerebri",system:[]};await l.context(e);assert.ok(e.system[0].text.includes("implement"));
+});

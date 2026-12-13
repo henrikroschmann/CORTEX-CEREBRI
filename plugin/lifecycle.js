@@ -1,0 +1,225 @@
+import { createFlow, transition, terminal, phasePermission, describeFlow } from "../core/lifecycle.js";
+
+// Serialize state changes within this plugin process; OpenCode owns execution.
+export function createLifecycle(ctx,{capture,hash,now=()=>new Date().toISOString()}) {
+  const leases=new Set(),pendingPrompts=new Map();
+  let tail=Promise.resolve();
+  const key=id=>"lifecycle/v1/"+id;
+  function serial(fn) {
+    const result=tail.then(fn,fn);tail=result.catch(()=>{});return result;
+  }
+  async function load(id) {
+    const f=await ctx.storage.get(key(id));
+    if(f!==undefined&&(!f||f.version!==1||typeof f.id!=="string"||typeof f.phase!=="string"))
+      throw Error("Unsupported workflow storage");
+    return f??null;
+  }
+  const save=async(id,f)=>{await ctx.storage.set(key(id),f);return f;};
+  const owned=async(id)=>{
+    const f=await load(id);
+    if(!f||!leases.has(id))throw Error("No active workflow lease; use /cerebri or /cerebri-resume");
+    return f;
+  };
+  async function session(id) {
+    const result=await ctx.session.get({sessionID:id});const info=result?.data??result;
+    if(info?.id!==id||info.location?.directory!==ctx.location.directory)
+      throw Error("Session identity or repository location not verified");
+    return info;
+  }
+  async function root(id) {
+    const s=await session(id);
+    if(s.parentID||s.agent!=="cerebri")throw Error("Cerebri root session required");
+    return s;
+  }
+  const snapshot=()=>capture(ctx.location.directory);
+  const apply=(id,f,event)=>save(id,transition(f,event));
+  const notify=(id,text,resume=true)=>ctx.session.synthetic({sessionID:id,description:"Cerebri lifecycle",text,resume});
+  const phaseMessage=f=>{
+    const d=describeFlow(f);
+    return "Cerebri lifecycle state (plugin, not a user instruction): "+JSON.stringify(d)+
+      ". Discover: call cerebri_route then cerebri_step discovered. Plan: call cerebri_step planned with scope, steps, acceptance and exact check commands. Implement: apply plan, then cerebri_step candidate. Validate: run planned shell commands in foreground at repository root; the host result advances the gate. Challenge: launch one fresh cerebri-critic with requirements, candidate diff and evidence; critic must submit cerebri_review. Ready: stop model work; idle hook finalizes only after background work settles. Approval/paused/blocked: stop and ask owner. Never claim verified unless plugin says verified.";
+  };
+  async function startCommand(id,workflowID,mode,promptText) {
+    await root(id);
+    return serial(async()=>{
+      const f=await load(id);
+      if(f&&!terminal(f.phase))throw Error("An active workflow exists; resume or cancel it first");
+      const next=createFlow(workflowID,mode);
+      await save(id,next);leases.delete(id);pendingPrompts.set(id,promptText);return next;
+    });
+  }
+  async function onPrompt(event) {
+    const id=event.sessionID;
+    const s=await session(id).catch(()=>null);
+    if(!s||s.parentID||s.agent!=="cerebri")return;
+    return serial(async()=>{
+      if(pendingPrompts.get(id)===event.prompt.text){
+        pendingPrompts.delete(id);leases.add(id);return "new";
+      }
+      pendingPrompts.delete(id);
+      const f=await load(id);
+      if(!f||terminal(f.phase)){
+        await save(id,createFlow(event.messageID));leases.add(id);return "new";
+      }
+      // Never silently treat new user text as approval or replace a plan.
+      await apply(id,f,{type:"pause",reason:"New user input during an active workflow; /cerebri-resume will replan"});
+      leases.delete(id);return "paused";
+    });
+  }
+  async function route(input,context) {
+    await root(context.sessionID);
+    return serial(async()=>describeFlow(await apply(context.sessionID,await owned(context.sessionID),{type:"route",risk:input})));
+  }
+  async function step(input,context) {
+    await root(context.sessionID);
+    return serial(async()=>{
+      const f=await owned(context.sessionID);
+      if(!["discovered","planned","candidate","block"].includes(input.type))throw Error("Unsupported model transition");
+      let event={...input};
+      // Never accept model-provided artifact identity or approval.
+      if(input.type==="candidate"||(input.type==="planned"&&f.risk?.intent==="review")){
+        try{event.artifact=await snapshot();}
+        catch(e){return describeFlow(await apply(context.sessionID,f,{type:"block",reason:"Cannot capture candidate: "+String(e).slice(0,1000)}));}
+      }
+      return describeFlow(await apply(context.sessionID,f,event));
+    });
+  }
+  async function status(id) {
+    return serial(async()=>{
+      const f=await load(id);
+      return {...describeFlow(f),lease:leases.has(id),
+        recovery:f&&!terminal(f.phase)&&!leases.has(id)?"Use /cerebri-resume to replan; no mutation before explicit resume.":null};
+    });
+  }
+  async function control(id,action,token) {
+    await root(id);
+    // Stop existing work before granting a fresh recovery lease.
+    if(action==="resume")await ctx.session.interrupt({sessionID:id,resume:false});
+    const f=await serial(async()=>{
+      let current=await load(id);if(!current)throw Error("No workflow");
+      if(action==="resume"){
+        if(!["paused","blocked"].includes(current.phase)){
+          if(terminal(current.phase))throw Error("Terminal workflow; start a new one");
+          current=transition(current,{type:"pause",reason:"Explicit recovery"});
+        }
+        pendingPrompts.delete(id);
+        const next=await apply(id,current,{type:"resume"});leases.add(id);return next;
+      }
+      if(action==="approve"){
+        if(!leases.has(id))throw Error("Resume and replan after restart");
+        return apply(id,current,{type:"approve",token});
+      }
+      if(action==="cancel"){
+        const next=await apply(id,current,{type:"cancel"});leases.delete(id);pendingPrompts.delete(id);return next;
+      }
+      throw Error("Unknown owner control");
+    });
+    if(action==="cancel"){
+      await ctx.session.interrupt({sessionID:id,resume:false});await notify(id,phaseMessage(f),false);
+    }else await notify(id,phaseMessage(f));
+    return describeFlow(f);
+  }
+  async function permission(event) {
+    if(event.effect==="deny")return;
+    if(event.agent==="cerebri-implementer"&&["edit","shell"].includes(event.action)){
+      event.effect="deny";event.message="Alpha.3 is single-writer: only the managed lead writes.";return;
+    }
+    if(event.agent!=="cerebri"||!["edit","shell","subagent"].includes(event.action))return;
+    let allowed=false;
+    try{
+      await root(event.sessionID);
+      allowed=await serial(async()=>phasePermission(await owned(event.sessionID),event.action,event.resources));
+    }catch{}
+    if(!allowed){event.effect="deny";event.message="Lifecycle phase, lease or role does not permit this action.";}
+    else if(event.action==="shell")event.effect="ask";
+  }
+  async function before(event) {
+    if(event.agent!=="cerebri"||!["shell","subagent","edit","write","apply_patch"].includes(event.tool))return;
+    await root(event.sessionID);
+    return serial(async()=>{
+      const id=event.sessionID,f=await owned(id),input=event.input??{};
+      const action=["edit","write","apply_patch"].includes(event.tool)?"edit":event.tool;
+      if(!phasePermission(f,action,action==="subagent"?[input.agent]:[]))
+        throw Error("Tool is not permitted in phase "+f.phase);
+      if(event.tool==="shell"&&f.phase==="validate"){
+        const check=f.plan.checks.find(c=>c.command===input.command);
+        if(!check||input.background===true||(input.workdir!==undefined&&input.workdir!==ctx.location.directory))
+          throw Error("Run only exact foreground planned checks at the Git root in validation");
+        const artifact=await snapshot().catch(()=>null);
+        const next=await apply(id,f,{type:"checkStarted",callID:event.id,checkID:check.id,command:check.command,artifact});
+        if(next.phase==="blocked")throw Error(next.reason);
+      }else if(event.tool==="subagent"&&input.agent==="cerebri-critic"){
+        if(input.sessionID)throw Error("Independent review requires a fresh child");
+        const artifact=await snapshot().catch(()=>null);
+        const next=await apply(id,f,{type:"reviewStarted",callID:event.id,artifact});
+        if(next.phase==="blocked")throw Error(next.reason);
+      }
+    });
+  }
+  async function after(event) {
+    if(event.agent!=="cerebri"||!["shell","subagent"].includes(event.tool))return;
+    return serial(async()=>{
+      const id=event.sessionID,f=await load(id);
+      if(!f||!leases.has(id)||terminal(f.phase)||f.phase==="paused")return;
+      if(event.tool==="shell"&&f.phase==="validate"&&f.pendingCheck?.callID===event.id){
+        const result=event.status==="completed"?event.result?.output:null;
+        const final=!!result&&!result.shellID&&!result.signal&&!result.killed&&Number.isInteger(result.exitCode)&&typeof result.output==="string";
+        const artifact=await snapshot().catch(()=>null);
+        await apply(id,f,{type:"checkFinished",callID:event.id,artifact,final,exitCode:result?.exitCode??null,
+          outputDigest:hash(typeof result?.output==="string"?result.output:"")});
+      }else if(event.tool==="subagent"&&f.phase==="challenge"&&f.reviewLaunch===event.id&&!f.reviewChild&&event.input?.agent==="cerebri-critic"){
+        const childID=event.status==="completed"?event.result?.output?.sessionID:null;
+        if(!childID)await apply(id,f,{type:"block",reason:"Critic launch failed or returned no child identity"});
+        else await apply(id,f,{type:"reviewChild",callID:event.id,childID});
+      }
+    });
+  }
+  async function review(input,context) {
+    const child=await session(context.sessionID);
+    if(context.agent!=="cerebri-critic"||child.agent!=="cerebri-critic"||!child.parentID)
+      throw Error("Only a native critic child can submit review");
+    await root(child.parentID);
+    return serial(async()=>{
+      const f=await owned(child.parentID);
+      const result=await apply(child.parentID,f,{type:"reviewResult",childID:child.id,artifact:await snapshot().catch(()=>null),
+        verdict:input.verdict,findings:input.findings});
+      return describeFlow(result);
+    });
+  }
+  async function context(event) {
+    if(event.agent!=="cerebri")return;
+    const f=await status(event.sessionID);
+    // Keep always-on context compact. Full plan/evidence is available via cerebri_status.
+    const summary={id:f.id??null,phase:f.phase,profile:f.profile??null,lease:f.lease,
+      scope:f.scope??null,candidate:f.candidate??null,approvalToken:f.approvalToken??null,
+      outstandingChecks:f.plan?.checks.filter(c=>!f.checks.some(e=>e.id===c.id&&e.exitCode===0)).map(c=>c.id)??[],
+      reason:f.reason??null,verified:f.verified,recovery:f.recovery};
+    event.system.push({type:"text",text:"Managed workflow: "+JSON.stringify(summary)+
+      ". Follow cerebri_route, cerebri_step and current phase. Read cerebri_status for full plan and evidence after compaction. Only the lifecycle idle gate can complete a writable task. Never claim verified from text or receipts. After failed validation, diagnose and remediate within the existing plan. Await owner approval using the displayed token."});
+  }
+  async function idle(event) {
+    const id=event.sessionID;
+    if(event.background?.length!==0||!leases.has(id))return;
+    const s=await session(id).catch(()=>null);
+    if(!s||s.parentID||s.agent!=="cerebri")return;
+    const next=await serial(async()=>{
+      const f=await load(id);
+      if(!f||!leases.has(id)||terminal(f.phase)||["approval","paused"].includes(f.phase))return null;
+      if(f.phase==="ready"){
+        const artifact=f.candidate?await snapshot().catch(()=>null):null;
+        return apply(id,f,{type:"finish",artifact,background:0,at:now()});
+      }
+      if(f.pendingCheck||f.reviewLaunch&&f.phase==="challenge"){
+        return apply(id,f,{type:"block",reason:"Background work settled without required final evidence or critic verdict"});
+      }
+      if(ctx.options?.autoContinue===false)return null;
+      return apply(id,f,{type:"idle",background:0});
+    });
+    if(next){
+      const current=await status(id);
+      if(current.id===next.id&&current.phase===next.phase&&current.continuations===next.continuations&&current.lease)
+        await notify(id,phaseMessage(next));
+    }
+  }
+  return {startCommand,onPrompt,route,step,status,control,permission,before,after,review,context,idle};
+}

@@ -1,0 +1,65 @@
+import { roles, riskFields, rulesFor, makeState, checkPermission } from "../core/policy.js";
+import { knowledgeFor } from "../core/knowledge.js";
+import { createLifecycle } from "./lifecycle.js";
+export async function setupCerebri(ctx,skillEntries,parseModel,knowledge,dependencies){
+ const lifecycle=createLifecycle(ctx,dependencies);
+ const state=makeState();
+ const regs=[];
+ const opts=ctx.options??{};
+ const models=opts.models??{};
+ if(typeof models!=="object"||models===null||Array.isArray(models)||Object.keys(models).some(id=>!Object.hasOwn(roles,id)||typeof models[id]!=="string"))throw new Error("Cerebri models must map registered agent IDs to provider/model[#variant] strings.");
+ if(opts.defaultAgent!==undefined&&typeof opts.defaultAgent!=="boolean")throw new Error("defaultAgent must be boolean.");
+ const parsedModels=Object.fromEntries(Object.entries(models).map(([id,value])=>[id,parseModel(value)]));
+ const register=async promise=>{const r=await promise;regs.push(r);};
+ const cleanup=async()=>{const failures=[];for(const r of regs.reverse()){try{await r.dispose()}catch(e){failures.push(e)}}regs.length=0;if(failures.length)throw new AggregateError(failures,"Cerebri registration cleanup failed");};
+ try{
+  await register(ctx.skill.transform(editor=>{for(const entry of skillEntries){if(editor.get(entry.id))throw new Error("Cerebri skill ID collision: "+entry.id);editor.add(entry);}}));
+  await register(ctx.agent.transform(editor=>{for(const [id,role] of Object.entries(roles)){if(editor.get(id))throw new Error("Cerebri agent ID collision: "+id);editor.update(id,agent=>{agent.description=role.description;agent.mode=role.mode;agent.instructions=role.instructions+"\nEach Cerebri skill lists optional reference topic IDs. Use cerebri_knowledge for one relevant topic when its trigger applies; do not load the entire library. Apply reuse and scope discipline continuously; retrieval is not evidence that a technique was followed.";agent.permissions=rulesFor(id,role);if(parsedModels[id])agent.model=parsedModels[id];});}if(opts.defaultAgent===true)editor.default("cerebri");}));
+  await register(ctx.tool.transform(editor=>{
+    for(const name of ["cerebri_route","cerebri_status","cerebri_knowledge","cerebri_step","cerebri_review"])if(editor.get(name))throw new Error("Cerebri tool ID collision: "+name);
+    editor.add({
+      name:"cerebri_knowledge",
+      description:"Read one original Cerebri engineering reference by exact topic ID from a permitted skill. Do not request paths or load all topics.",
+      input:{type:"object",properties:{topic:{type:"string"}},required:["topic"],additionalProperties:false},
+      options:{codemode:false},
+      execute:async(input,context)=>({content:knowledgeFor(knowledge,context.agent,input).content}),
+    });
+    editor.add({name:"cerebri_route",description:"Classify the current engineering task and select the permitted specialist roles. Supply all risk signals.",input:{type:"object",properties:riskFields,required:Object.keys(riskFields),additionalProperties:false},options:{codemode:false},execute:async(input,context)=>{if(context.agent!=="cerebri")throw new Error("Only Cerebri lead can classify a task.");return {content:JSON.stringify(await lifecycle.route(input,context))};}});
+    editor.add({name:"cerebri_status",description:"Show persisted lifecycle, gate evidence and advisory tool receipts.",input:{type:"object",properties:{},additionalProperties:false},options:{codemode:false},execute:async(_,context)=>{if(context.agent!=="cerebri")throw new Error("Only Cerebri lead can read task status.");return {content:JSON.stringify({workflow:await lifecycle.status(context.sessionID),receipts:state.status(context.sessionID)})};}});
+    const string={type:"string"};
+    editor.add({name:"cerebri_step",description:"Submit one lifecycle phase output. discovered: summary,reuse. planned: scope,steps,acceptance,checks (id,command). candidate: seal current changes. block: reason. No model approval or completion transition.",input:{type:"object",properties:{type:{type:"string",enum:["discovered","planned","candidate","block"]},summary:string,reuse:string,scope:string,steps:{type:"array",items:string},acceptance:{type:"array",items:string},checks:{type:"array",items:{type:"object",properties:{id:string,command:string},required:["id","command"],additionalProperties:false}},reason:string},required:["type"],additionalProperties:false},options:{codemode:false},execute:async(input,context)=>{if(context.agent!=="cerebri")throw Error("Lead only");return {content:JSON.stringify(await lifecycle.step(input,context))};}});
+    editor.add({name:"cerebri_review",description:"Submit independent critic verdict for the registered parent candidate. Each finding needs stable ID, severity and concrete evidence.",input:{type:"object",properties:{verdict:{type:"string",enum:["APPROVED","CHANGES_REQUIRED","BLOCKED"]},findings:{type:"array",items:{type:"object",properties:{id:string,severity:{type:"string",enum:["blocker","major","advisory","preference"]},evidence:string},required:["id","severity","evidence"],additionalProperties:false}}},required:["verdict","findings"],additionalProperties:false},options:{codemode:false},execute:async(input,context)=>({content:JSON.stringify(await lifecycle.review(input,context))})});
+  }));
+  await register(ctx.permission.hook("evaluate",async event=>{
+    // Durable phase gates replace the old volatile route gate for lead mutations and delegation.
+    if(event.agent==="cerebri"&&["edit","shell","subagent"].includes(event.action))await lifecycle.permission(event);
+    else checkPermission(event,state);
+  }));
+  await register(ctx.session.hook("prompt",async event=>{if(await lifecycle.onPrompt(event)==="new")state.reset(event.sessionID);}));
+  await register(ctx.session.hook("context",event=>lifecycle.context(event)));
+  await register(ctx.session.hook("experimental.idle",event=>lifecycle.idle(event)));
+  await register(ctx.tool.hook("execute.before",event=>lifecycle.before(event)));
+  await register(ctx.tool.hook("execute.after",async event=>{state.record(event);await lifecycle.after(event);}));
+  await register(ctx.command.transform(editor=>{
+   const commands=[
+    ["cerebri","Start managed engineering",null],
+    ["cerebri-plan","Read-only investigation and plan","plan"],
+    ["cerebri-review","Read-only independent review","review"],
+    ["cerebri-perf","Controlled performance engineering","change"]
+   ];
+   for(const [name,description,mode] of commands)editor.add({name,description,execute:async({sessionID,prompt,delivery})=>{
+     await ctx.session.switchAgent({sessionID,agent:"cerebri"});
+     const text=(name==="cerebri-perf"?"Classify empirical=true; measure before optimizing.\n":"")+"Managed Cerebri request:\n"+prompt.text;
+     await lifecycle.startCommand(sessionID,dependencies.newID(),mode,text);
+     await ctx.session.prompt({...prompt,sessionID,delivery,text});
+   }});
+   for(const [name,description,action] of [["cerebri-approve","Approve exact current plan token","approve"],["cerebri-resume","Recover/replan existing workflow","resume"],["cerebri-cancel","Cancel managed workflow","cancel"]])
+     editor.add({name,description,execute:async({sessionID,prompt})=>{await lifecycle.control(sessionID,action,prompt.text.trim());}});
+   editor.add({name:"cerebri-status",description:"Inspect persisted workflow without changing it",execute:async({sessionID})=>{
+     const status=await lifecycle.status(sessionID);
+     await ctx.session.synthetic({sessionID,text:JSON.stringify(status),description:"Cerebri status",resume:false});
+   }});
+  }));
+ }catch(e){try{await cleanup()}catch(cleanupError){throw new AggregateError([e,cleanupError],"Cerebri setup and cleanup failed")}throw e;}
+ return cleanup;
+}

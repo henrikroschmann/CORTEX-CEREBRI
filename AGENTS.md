@@ -1,6 +1,6 @@
 # Agent instructions
 
-M1 Baseline: discovery complete; evaluation preparation only. Do not start implementation without owner approval of the M1 exit gate and M2. Read docs/M1-BASELINE.md for confirmed owner choices.
+Owner authorized original native plugin alpha on an experimental branch. M1.3 remains blocked; do not claim a qualified baseline, merge, publish or deploy without owner approval. Read docs/M1-BASELINE.md, docs/adr/0002-original-native-plugin.md and docs/ALPHA.md. Do not expose evaluator-only artifacts to candidate agents.
 
 Read README.md, docs/ENGINEERING-CONSTITUTION.md, docs/ROADMAP.md and the relevant ADR. Consult the upstream analysis, adversarial review and evaluation strategy before proposing changes.
 
