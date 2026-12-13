@@ -1,42 +1,152 @@
-# CORTEX CEREBRI
+# Cortex Cerebri
 
 **Engineering intelligence for coding agents.**
 
 *Think deeper. Build less. Prove more.*
 
-Cerebri is an experimental, risk-adaptive software engineering methodology for OpenCode. It combines architectural thinking, simplicity, disciplined implementation, empirical verification and independent review under one lifecycle.
+Cerebri is an original, risk-adaptive engineering methodology implemented as a native OpenCode V2 plugin. It combines repository discovery, architectural reasoning, reuse-first simplicity, disciplined implementation, empirical verification and independent review under one managed lifecycle. It is not a Superpowers wrapper or another agent runtime.
 
-**Status: 0.1.0-alpha.3 — managed engineering lifecycle on an experimental branch.** M1.3 environment freeze remains blocked; no comparative or live host claims. Eight core skills, sixteen references and native phase gates. See [Operation Lifecycle](docs/LIFECYCLE.md), [alpha setup](docs/ALPHA.md), [verification](docs/LIFECYCLE-VERIFICATION.md) and [knowledge synthesis](docs/KNOWLEDGE-SYNTHESIS.md).
+**Status:** `0.1.0-alpha.3.1` — managed lifecycle alpha with a packaging-only revision. Private, experimental and not published to npm. The previous alpha.3 build passed its full Node suite and packaged orchestration smoke on GitHub Actions. Live OpenCode host qualification, the frozen evaluation baseline and comparative evidence are still outstanding. See [CI evidence](docs/CI.md).
 
-## Continuous integration
+[![Cerebri CI](https://github.com/henrikroschmann/CORTEX-CEREBRI/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/henrikroschmann/CORTEX-CEREBRI/actions/workflows/ci.yml)
 
-[GitHub Actions — Cerebri CI](https://github.com/henrikroschmann/CORTEX-CEREBRI/actions) builds the npm package and runs the full contract suite plus an isolated packaged orchestration test. See [CI scope and limitations](docs/CI.md). Native host qualification remains separate.
+## What it does
 
-## Engineering disciplines
+- Eight original engineering skills and sixteen focused on-demand knowledge references, informed by upstream research rather than runtime dependencies.
+- Five registered agent roles: one primary engineer, optional read-only architect and investigator, independent read-only critic, and a reserved implementer. Alpha.3 deliberately permits only the lead to write.
+- Adaptive Fast, Standard and Deep routing; all writable tasks require a plan and explicit verification commands.
+- Persisted lifecycle, owner approval for consequential/unclear/cross-boundary plans, artifact-bound validation, independent review for substantive changes, bounded remediation and conservative restart recovery.
+- Native OpenCode sessions, permission hooks, tools and plugin storage; no separate scheduler, LLM runtime, vector store or database.
 
-| Source | Intended contribution |
+## Quick start
+
+Requirements: OpenCode **2.5.1**, Node **22.19.0 or newer** (CI pins 22.19.0), npm, Git, and an approved model provider. Use a disposable Git repository with an existing HEAD. Disable other workflow plugins in that experimental configuration.
+
+Clone Cerebri outside the target project:
+
+```bash
+git clone https://github.com/henrikroschmann/CORTEX-CEREBRI.git
+cd CORTEX-CEREBRI
+npm install --ignore-scripts --engine-strict
+npm run check
+npm test
+npm run build
+```
+
+The build produces a validated tarball, pack inventory and SHA-256 manifest in `dist/`. No publishing. Full installation and rollback instructions: [Alpha guide](docs/ALPHA.md).
+
+Merge the following into the target project's `opencode.json`, replacing the absolute path; do not overwrite existing configuration:
+
+```json
+{
+  "$schema": "https://opencode.ai/config.json",
+  "plugins": [
+    {
+      "package": "/absolute/path/to/CORTEX-CEREBRI",
+      "options": {
+        "defaultAgent": true,
+        "autoContinue": true
+      }
+    }
+  ],
+  "default_agent": "cerebri"
+}
+```
+
+Launch OpenCode from the target Git root. Start a new session and invoke:
+
+```text
+/cerebri Fix the incorrect navigation link, reuse existing routing, and add a focused regression check.
+```
+
+Normal prompts with Cerebri selected are also implemented, pending native-host verification. Use explicit commands for the initial host smoke.
+
+| Command | Purpose |
 | --- | --- |
-| [Matt Pocock](https://github.com/mattpocock/skills) | Domain modelling and deep modules |
-| [Ponytail](https://github.com/DietrichGebert/ponytail) | Reuse-first, smallest complete change |
-| [Superpowers](https://github.com/obra/superpowers) | Planning, TDD, debugging and implementation |
-| [Pstack](https://github.com/cursor/plugins/tree/main/pstack) | Evidence and controlled experiments |
-| [Thermos](https://github.com/cursor/plugins/tree/main/thermos) | Independent correctness and structural review |
+| `/cerebri <request>` | Start managed engineering |
+| `/cerebri-plan <request>` | Read-only discovery and planning |
+| `/cerebri-review <request>` | Read-only independent review |
+| `/cerebri-perf <request>` | Controlled performance engineering |
+| `/cerebri-approve <workflowID>:<planVersion>` | Approve exact consequential plan |
+| `/cerebri-status` | Inspect persisted workflow |
+| `/cerebri-resume` | Recover and replan, clearing stale evidence/approval |
+| `/cerebri-cancel` | Cancel managed workflow |
 
-Discover → Plan → Implement → Validate → Challenge → Deliver; failed checks and material findings return to bounded remediation. Scale ceremony to risk; keep one workflow authority. The candidate owns original skills and native OpenCode orchestration; Superpowers remains a comparator, not a runtime dependency. See [ADR 0002](docs/adr/0002-original-native-plugin.md).
+## One engineering lifecycle
 
-## Genesis documents
+```mermaid
+flowchart TD
+    D[Discover and classify] --> P[Plan]
+    P --> A{Owner decision required?}
+    A -->|Yes| O[Await exact plan approval]
+    O --> I[Implement]
+    A -->|No| I
+    I --> V[Validate sealed candidate]
+    V -->|Failed check| R[Bounded remediation]
+    V -->|Passed| C{Independent review required?}
+    C -->|Yes| Q[Critic]
+    Q -->|Material finding| R
+    C -->|No| Y[Ready]
+    Q -->|Approved| Y
+    R -->|Budget remains| I
+    R -->|Exhausted| B[Blocked]
+    Y -->|Background settled and fingerprint current| F[Completed]
+    Y -->|Stale artifact| B
+```
 
-- [Vision and scope](docs/VISION.md)
-- [Engineering constitution](docs/ENGINEERING-CONSTITUTION.md)
-- [Upstream capability analysis](docs/UPSTREAM-ANALYSIS.md)
-- [Adversarial review and discovery](docs/ADVERSARIAL-REVIEW.md)
-- [Evaluation strategy](docs/EVALUATION-STRATEGY.md)
-- [Roadmap and owner gates](docs/ROADMAP.md)
-- [ADR 0001: integration strategy](docs/adr/0001-integration-strategy.md)
-- [Agent contributor instructions](AGENTS.md)
+This is the writable path. Read-only planning/explanation finishes without writable certification; review-only requests report findings without remediation. A failed check or material review finding clears affected evidence and returns to implementation. Two remediation rounds per finding/check identifier and four globally; automatic continuation is capped at eight total and two in one stalled phase. New user input pauses an active workflow; restart requires explicit replan. Native idle-hook scheduling is experimental.
 
-## Success criterion
+| Profile | Planning and execution | Review |
+| --- | --- | --- |
+| Fast | Focused discovery, short plan, direct implementation and checks | Not mandatory |
+| Standard | Proportionate design and bounded slices, behavioral/regression checks | Independent Critic |
+| Deep | Consequential or empirical work; stronger analysis and evidence, optional specialists | Independent correctness/security and structural judgment |
 
-Demonstrably improve engineering outcomes relative to unmodified Superpowers without disproportionate overhead or maintenance. Remove capabilities that fail to justify their existence.
+The state machine owns gate transitions. The model supplies classification, plan, acceptance and reasoning; it cannot directly grant an approval or mark the workflow completed. A matching fingerprint and successful shell exit do not alone prove meaningful test coverage. See [lifecycle contract and limitations](docs/LIFECYCLE.md).
 
-No claims of upstream benchmark transfer, security certification or industry-standard compliance are made. License selection and upstream notices must be settled before distributing adapted material.
+## Engineering knowledge
+
+| Skill | Techniques | Upstream inspiration |
+| --- | --- | --- |
+| Understand | Decision interview, domain model and acceptance | Matt Pocock |
+| Investigate | Reuse ladder, caller impact and dependency choices | Ponytail |
+| Design | Module depth, deletion test, seams and competing designs | Pocock, Ponytail |
+| Plan | Verifiable slices and bounded handoffs | Superpowers |
+| Implement | Discriminating red-green tests, simplicity and refactoring | Superpowers, Ponytail |
+| Diagnose | Causal tracing and failed-fix escalation | Superpowers, Pstack |
+| Verify | Fresh evidence and controlled performance experiments | Pstack, Superpowers |
+| Challenge | Structural simplification, correctness and risk | Thermos, Pocock |
+
+Reference bodies are loaded one topic at a time through the role-checked `cerebri_knowledge` tool. See [skills](skills/), [research synthesis and pinned sources](docs/KNOWLEDGE-SYNTHESIS.md), and [third-party notices](THIRD_PARTY_NOTICES.md).
+
+## Architecture
+
+| Layer | Responsibility |
+| --- | --- |
+| `skills/` | Original engineering methods and conditional references |
+| `core/policy.js`, `core/knowledge.js` | Risk classification, role contracts and knowledge catalog |
+| `core/lifecycle.js` | Deterministic phase transitions and bounded feedback |
+| `core/evidence.js` | Git candidate fingerprint |
+| `plugin/index.js`, `plugin/adapter.js` | Public SDK entrypoint, native registrations and hooks |
+| `plugin/lifecycle.js` | Persisted workflow, phase permission gates and native continuation |
+| `tests/`, `scripts/`, `.github/workflows/ci.yml` | Node tests, package validation and clean-consumer orchestration smoke |
+
+OpenCode provides the execution runtime. Cerebri owns the engineering lifecycle and knowledge. [Current architecture decisions](docs/adr/0002-original-native-plugin.md) and [managed lifecycle ADR](docs/adr/0003-managed-lifecycle.md).
+
+## Verification and release boundary
+
+[GitHub Actions](https://github.com/henrikroschmann/CORTEX-CEREBRI/actions) runs syntax checks, the full Node test suite, validated package build, clean-consumer import with the actual SDK, and a deterministic orchestration test using real Git files and subprocess exits but simulated host sessions/model decisions. Successful runs retain the tarball and build evidence. [CI guide and historical run](docs/CI.md).
+
+The fingerprint covers tracked and nonignored untracked regular files, Git HEAD/index and modes; it does not cover ignored/external state or guarantee atomicity. Phase permissions are not an OS sandbox. Shell can exercise host authority; use an isolated disposable worktree and approved provider. The Critic is a model reviewer, not human signoff. No production safety or engineering superiority claim.
+
+## Documentation
+
+- [Installation, configuration and rollback](docs/ALPHA.md)
+- [Lifecycle, gates and native-host qualification checklist](docs/LIFECYCLE.md)
+- [CI and build](docs/CI.md)
+- [Vision](docs/VISION.md), [engineering constitution](docs/ENGINEERING-CONSTITUTION.md), [roadmap](docs/ROADMAP.md)
+- [Knowledge synthesis](docs/KNOWLEDGE-SYNTHESIS.md), [upstream research](docs/UPSTREAM-ANALYSIS.md)
+- [Evaluation strategy](docs/EVALUATION-STRATEGY.md), [baseline status](docs/M1.3-QUALIFICATION.md) — evaluator-only materials must not be exposed to candidate agents
+- [Historical lifecycle verification](docs/LIFECYCLE-VERIFICATION.md), [contributor instructions](AGENTS.md)
+
+The project will earn its complexity through evidence. If a smaller configuration performs equally well, prefer it. License selection and distribution audit remain open.

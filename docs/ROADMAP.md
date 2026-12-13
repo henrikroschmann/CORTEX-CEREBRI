@@ -1,30 +1,29 @@
 # Roadmap and owner gates
 
-Owner approved original native candidate implementation in an experimental branch (ADR 0002). M1 remains blocked; no later milestone is certified complete.
+Updated 2026-12-13. The owner authorized an original native plugin while M1.3 remains blocked. Candidate development and evaluation qualification are distinct tracks. The alpha PR has been merged into main, but this is not release or benchmark authorization.
 
-| Milestone | Work | Exit evidence |
+| Track | Status | Exit evidence |
 | --- | --- | --- |
-| M0 Genesis | charter, constitution, upstream analysis, adversarial review, evaluation protocol, provisional ADR | documents committed, links checked, unresolved assumptions explicit; owner approval to proceed |
-| M1 Baseline | discovery interview; five real failure cases; freeze tasks/graders/versions/budgets; baseline; dependency/license audit | reproducible baseline, approved evaluation criteria and pinned inventory; owner go/no-go |
-| M2 Composition | original cohesive skill contracts and roles; upstream mechanisms as research; independent review | matched smoke runs for feature, bug, refactor; no competing authority; review calibration |
-| M3 Native integration | necessary default routing, bootstrap/handoff, permission controls, commands, evidence recording, bounded loops, install/uninstall prototype | automatic behavior, interruption recovery, isolated config and tested reviewer restrictions |
-| M4 Validation | comparative trials, ablations, hidden graders, changeability, failure injection, independent review and trusted CI design | results against predeclared thresholds; explicit retained/removed components; owner decides mandatory review and overlay vs derivative |
-| M5 Release | audited license/attribution, pinning, versioning, reproducible install/update/rollback/doctor, security/provider policy | reproducible release, no unresolved blockers, owner approves distribution |
+| M0 Genesis | Historical foundation committed | charter, principles, research and decisions |
+| M1 Baseline | BLOCKED at M1.3 | independent qualified cases/graders, isolated host/model/config and frozen evaluation protocol |
+| Alpha.1 | Implemented | eight original skills, five registered roles, routing and contract tests |
+| Alpha.2 | Implemented | sixteen conditional references, source traceability and role-checked retrieval |
+| Alpha.3 | Implemented; prior CI passed | lifecycle gates, evidence fingerprint, persistence, independent review and bounded feedback |
+| Alpha.3.1 | Packaging/documentation revision | compatible Node installation, validated build, CI re-run and owner review |
+| Native runtime qualification (alpha.4 goal) | Pending | real OpenCode activation, session/hook behavior, cancellation/recovery, permissions and failure injection |
+| Comparative evaluation | Blocked by baseline and host gates | matched trials, ablations, hidden graders, actual cost and changeability |
+| Personal production use / release | Pending | observed value, security/provider policy, license/distribution audit, reproducible installation and owner approval |
 
-## Playbooks (design only)
+## Next concrete work
 
-Fast: low-risk scoped change, reuse-first, focused checks, proportionate review. Standard: substantive change, discovery/design, plan, test-driven implementation, empirical validation, independent structural review. Deep: high risk/uncertainty, competing designs where useful, ADR/owner decisions, specialist checks and both Thermos review axes. Read-only/trivial: no full ceremony.
+Qualify the package on the pinned OpenCode 2.5.1 host, using the [native checklist](LIFECYCLE.md#native-host-qualification-checklist). Keep the one-writer policy until child-session identity, scope isolation and recovery are proven. Check build dependency closure and commit a reviewed lock; make CI a required PR check with owner authorization. Close M1.3 independently before comparative scoring. Screen candidate-visible references for evaluation contamination.
 
-Feature: discover → design → plan → TDD slices → end-to-end proof → structural review. Bug: reproduce → diagnose root cause → regression test → fix → verify → review. Refactor: baseline → identify seam → incremental restructuring → equivalence checks → review. Performance: target/workload → profile → freeze benchmark → controlled experiments → retain measured wins/revert failures → regressions/review. Critical architecture: model domain → compare alternatives → owner ADR → plan → implement → contracts/security/performance → dual review → owner approval.
+## Engineering playbooks
 
-One primary engineer and independent reviewer; optional worker/investigator/architect when useful. Model routing later experiment, not hardcoded IDs. Local model may suit exploration/implementation but capacity and quality must be measured; cloud only with approved data/provider. Repository docs, glossary and ADRs are memory baseline. Working/episodic/semantic/procedural categories useful later; no vector store or self-modification initially.
+Fast: focused discovery, short plan, direct change and verification. Standard: substantive discovery, design, plan, implementation, checks and independent Critic. Deep: consequential or empirical tasks with stronger evidence and targeted specialists. Read-only modes do not write or certify implementation. These are policy profiles, not proof of actual model adherence.
 
-## Open decisions
-
-Primary pain and examples, autonomy, latency/cost, owner gate semantics, installed OpenCode build, approved model/data policy, baseline fixtures and graders, upstream pins/licenses, private vs public distribution, package/trademark availability. M0 author chose provisional overlay and illustrative thresholds, not final owner-approved architecture.
+Feature: discover/reuse → design → plan → TDD slices → validate → challenge. Bug: reproduce and trace cause → regression check → fix → verify. Refactor: baseline → identify seam → incremental equivalence. Performance: target/workload → profile → freeze benchmark → controlled experiments → regressions/review. Critical architecture: compare options → owner decision → bounded implementation → contracts/security/performance.
 
 ## Stop conditions
 
-M0 was documentation only. Owner authorized alpha implementation as a separate experimental branch while M1 is blocked; do not run comparative trials or promote the alpha until the relevant gates pass. Remove capabilities lacking measured utility or introducing unacceptable risk. Standalone/custom runtime requires specific evidence that native overlay is insufficient. Advanced infrastructure out of scope until separate ADR and owner approval.
-
-Next: qualify the native alpha on the pinned host, close M1.3 baseline blockers, then measure matched trials. No merge or release authorization.
+Do not claim native enforcement, safety, baseline qualification or engineering superiority from mock contracts or CI alone. Preserve evaluator-only materials outside agent workspaces. Reject faster wrong results, stale evidence and unjustified scope changes. If a smaller alternative performs equally well, remove the extra mechanism. No merge, publishing, deployment or comparative trials beyond owner-authorized gates.
