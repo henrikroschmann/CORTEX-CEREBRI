@@ -6,7 +6,7 @@
 
 Cerebri is an original, risk-adaptive engineering methodology implemented as a native OpenCode V2 plugin. It combines repository discovery, architectural reasoning, reuse-first simplicity, disciplined implementation, empirical verification and independent review under one managed lifecycle. It is not a Superpowers wrapper or another agent runtime.
 
-**Status:** `0.1.0-alpha.3.1` — managed lifecycle alpha with a packaging-only revision. Private, experimental and not published to npm. The previous alpha.3 build passed its full Node suite and packaged orchestration smoke on GitHub Actions. Live OpenCode host qualification, the frozen evaluation baseline and comparative evidence are still outstanding. See [CI evidence](docs/CI.md).
+**Status:** `0.1.0-alpha.3.2` — managed lifecycle alpha, prepared for versioned GitHub Packages distribution. Experimental; publication requires a successful release workflow. The previous alpha.3 build passed its full Node suite and packaged orchestration smoke on GitHub Actions. Live OpenCode host qualification, the frozen evaluation baseline and comparative evidence are still outstanding. See [CI evidence](docs/CI.md).
 
 [![Cerebri CI](https://github.com/henrikroschmann/CORTEX-CEREBRI/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/henrikroschmann/CORTEX-CEREBRI/actions/workflows/ci.yml)
 
@@ -17,6 +17,10 @@ Cerebri is an original, risk-adaptive engineering methodology implemented as a n
 - Adaptive Fast, Standard and Deep routing; all writable tasks require a plan and explicit verification commands.
 - Persisted lifecycle, owner approval for consequential/unclear/cross-boundary plans, artifact-bound validation, independent review for substantive changes, bounded remediation and conservative restart recovery.
 - Native OpenCode sessions, permission hooks, tools and plugin storage; no separate scheduler, LLM runtime, vector store or database.
+
+## Install a released package
+
+After the first successful release, install the scoped package `@henrikroschmann/cortex-cerebri@0.1.0-alpha.3.2` using [registry authentication and OpenCode configuration](docs/DISTRIBUTION.md). No source checkout is required. GitHub Packages requires a read token even for public packages. For contributors and local development, use the quick start below.
 
 ## Quick start
 
@@ -33,7 +37,7 @@ npm test
 npm run build
 ```
 
-The build produces a validated tarball, pack inventory and SHA-256 manifest in `dist/`. No publishing. Full installation and rollback instructions: [Alpha guide](docs/ALPHA.md).
+The build produces a validated tarball, pack inventory and SHA-256 manifest in `dist/`. The build command does not publish. Full installation and rollback instructions: [Alpha guide](docs/ALPHA.md).
 
 Merge the following into the target project's `opencode.json`, replacing the absolute path; do not overwrite existing configuration:
 
@@ -141,6 +145,7 @@ The fingerprint covers tracked and nonignored untracked regular files, Git HEAD/
 
 ## Documentation
 
+- [Package distribution, releases and upgrades](docs/DISTRIBUTION.md)
 - [Installation, configuration and rollback](docs/ALPHA.md)
 - [Lifecycle, gates and native-host qualification checklist](docs/LIFECYCLE.md)
 - [CI and build](docs/CI.md)
@@ -149,4 +154,4 @@ The fingerprint covers tracked and nonignored untracked regular files, Git HEAD/
 - [Evaluation strategy](docs/EVALUATION-STRATEGY.md), [baseline status](docs/M1.3-QUALIFICATION.md) — evaluator-only materials must not be exposed to candidate agents
 - [Historical lifecycle verification](docs/LIFECYCLE-VERIFICATION.md), [contributor instructions](AGENTS.md)
 
-The project will earn its complexity through evidence. If a smaller configuration performs equally well, prefer it. License selection and distribution audit remain open.
+The project will earn its complexity through evidence. If a smaller configuration performs equally well, prefer it. Public license selection and distribution audit remain open; the package is UNLICENSED pending an owner decision.

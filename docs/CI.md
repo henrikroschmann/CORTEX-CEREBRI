@@ -12,7 +12,7 @@ Requires Node >=22.19.0 and npm. Use `npm ci --ignore-scripts` when a reviewed l
 
 The build uses native npm pack (no transpiler or bundler), parses the manifest, verifies the required inventory and hashes the tarball. Outputs in dist/:
 
-- cortex-cerebri-0.1.0-alpha.3.1.tgz
+- henrikroschmann-cortex-cerebri-0.1.0-alpha.3.2.tgz
 - pack.json
 - SHA256SUMS
 
@@ -39,3 +39,7 @@ The run emitted EBADENGINE warnings: @effect/platform-node 4.1.0, @effect/platfo
 No committed lockfile exists yet. The prior successful artifact contains build and consumer locks; review and commit a build lock before claiming immutable transitive resolution. CI retains newly resolved locks; it does not write to the repository or publish. Node version and direct SDK are pinned, but transitive versions can change without a checked-in lock. A strict install can fail on future dependency drift, which should be investigated rather than bypassed.
 
 Use the stable check name **Build and orchestration** as a required PR check after successful qualification, with owner/admin authorization. Native OpenCode 2.5.1 qualification remains a separate gate in [LIFECYCLE.md](LIFECYCLE.md). M1.3 is still blocked.
+
+## Alpha.3.2 distribution
+
+CI is callable by the manual release workflow, which publishes only the exact tested artifact using a separate write-permission job. Regular CI never publishes. See [distribution](DISTRIBUTION.md) for registry, release authorization and recovery. The earlier alpha.3 and alpha.3.1 evidence is historical; scoped package import and build must pass fresh CI.

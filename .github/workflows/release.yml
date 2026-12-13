@@ -1,0 +1,102 @@
+name: Publish Cerebri alpha
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Exact package.json alpha version to publish"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cerebri-release
+  cancel-in-progress: false
+
+jobs:
+  authorize-release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Require upstream main and exact alpha version
+        env:
+          REQUESTED: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REPOSITORY" == "henrikroschmann/CORTEX-CEREBRI" ]]
+          [[ "$GITHUB_REF" == "refs/heads/main" ]]
+          [[ "$REQUESTED" =~ ^[0-9]+\.[0-9]+\.[0-9]+-alpha\.[0-9]+(\.[0-9]+)*$ ]]
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Check release metadata
+        env:
+          REQUESTED: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          node -e 'const p=require("./package.json"); if(p.version!==process.env.REQUESTED||p.name!=="@henrikroschmann/cortex-cerebri"||p.private===true||p.publishConfig?.registry!=="https://npm.pkg.github.com") process.exit(1)'
+
+  build:
+    needs: authorize-release
+    uses: ./.github/workflows/ci.yml
+    permissions:
+      contents: read
+
+  publish:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      packages: write
+    steps:
+      - name: Download exact tested artifact
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: cerebri-plugin-${{ github.sha }}
+          path: release
+      - name: Set up publishing runtime
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "22.19.0"
+          registry-url: https://npm.pkg.github.com
+          scope: "@henrikroschmann"
+      - name: Verify release artifact
+        env:
+          REQUESTED: ${{ inputs.version }}
+        working-directory: release
+        run: |
+          set -euo pipefail
+          grep -Fx "commit=$GITHUB_SHA" build-info.txt
+          sha256sum --check SHA256SUMS
+          node --input-type=module -e 'import assert from "node:assert/strict"; import {readFileSync,readdirSync} from "node:fs"; import {createHash} from "node:crypto"; const packs=readdirSync(".").filter(f=>f.endsWith(".tgz")); assert.equal(packs.length,1); const [p]=JSON.parse(readFileSync("pack.json","utf8")); assert.equal(p.name,"@henrikroschmann/cortex-cerebri"); assert.equal(p.version,process.env.REQUESTED); assert.equal(p.filename,packs[0]); assert.equal(p.filename,"henrikroschmann-cortex-cerebri-"+process.env.REQUESTED+".tgz"); assert.equal(p.integrity,"sha512-"+createHash("sha512").update(readFileSync(p.filename)).digest("base64"));'
+      - name: Publish tested tarball to GitHub Packages
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REQUESTED: ${{ inputs.version }}
+        working-directory: release
+        run: |
+          set -euo pipefail
+          tarball="henrikroschmann-cortex-cerebri-$REQUESTED.tgz"
+          npm publish "./$tarball" --registry=https://npm.pkg.github.com --tag alpha --ignore-scripts
+          expected=$(node -p 'require("./pack.json")[0].integrity')
+          for attempt in 1 2 3 4 5; do
+            actual=$(npm view "@henrikroschmann/cortex-cerebri@$REQUESTED" dist.integrity --registry=https://npm.pkg.github.com 2>/dev/null || true)
+            if [[ "$actual" == "$expected" ]]; then exit 0; fi
+            sleep 3
+          done
+          echo "Published package integrity could not be verified" >&2
+          exit 1
+      - name: Create GitHub prerelease
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REQUESTED: ${{ inputs.version }}
+        working-directory: release
+        run: |
+          set -euo pipefail
+          gh release create "v$REQUESTED" "henrikroschmann-cortex-cerebri-$REQUESTED.tgz" SHA256SUMS pack.json build-info.txt \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "Cerebri $REQUESTED" --prerelease --latest=false \
+            --notes "Experimental OpenCode 2.5.1 plugin. Tested packaged orchestration with simulated host; no production safety or comparative quality claim. Install from GitHub Packages using the alpha version. See docs/DISTRIBUTION.md for authentication and usage."

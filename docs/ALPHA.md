@@ -1,6 +1,10 @@
-# Cerebri 0.1.0-alpha.3.1 — managed lifecycle candidate
+# Cerebri 0.1.0-alpha.3.2 — managed lifecycle candidate
 
-Private experimental candidate; not published or native-host-qualified. Alpha.3.1 changes packaging and documentation only. Owner authorized the candidate implementation while M1.3 remains blocked. No engineering superiority or production safety claim.
+Experimental candidate; native-host qualification remains pending. Alpha.3.2 introduces scoped package distribution without runtime changes. Owner authorized the candidate implementation while M1.3 remains blocked. No engineering superiority or production safety claim.
+
+## Install a published package
+
+Follow [distribution instructions](DISTRIBUTION.md) after the release succeeds. The source checkout instructions below remain available for development.
 
 ## Install in a disposable OpenCode V2 project
 
@@ -25,4 +29,4 @@ Optional options.models maps exact role IDs (cerebri, cerebri-architect, cerebri
 
 Read [Operation Lifecycle](LIFECYCLE.md) for precise behavior, command usage, limitations and native host tests. Earlier alpha.1 and alpha.2 verification records are historical. The [historical verification record](LIFECYCLE-VERIFICATION.md) documents component checks. [CI](CI.md) records the successful alpha.3 full Node suite and packed orchestration smoke; alpha.3.1 requires its own CI result. Neither verifies live model or host execution.
 
-No upstream package installed or skill file copied wholesale. Selected MIT notices retained in THIRD_PARTY_NOTICES.md; full distribution audit and license selection pending. Package private=true; no publication. M1.3 baseline remains blocked.
+No upstream package installed or skill file copied wholesale. Selected MIT notices retained in THIRD_PARTY_NOTICES.md; full distribution audit and license selection pending. Package uses scoped GitHub registry metadata and UNLICENSED pending license selection. Publication is an explicit release action. M1.3 baseline remains blocked.
