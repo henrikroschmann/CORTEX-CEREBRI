@@ -1,6 +1,6 @@
 # Operation Lifecycle — alpha.3
 
-2026-12-12. Experimental native integration candidate. Not host-qualified. M1.3 baseline blockers remain. One workflow per root Cerebri session; the plugin owns transitions, OpenCode owns execution. No external scheduler, new model client or new agent roles.
+2026-12-12 lifecycle contract, unchanged by packaging revision alpha.3.1. Experimental native integration candidate. Not host-qualified. M1.3 baseline blockers remain. One workflow per root Cerebri session; the plugin owns transitions, OpenCode owns execution. No external scheduler, new model client or new agent roles.
 
 ## Start and operate
 
@@ -45,7 +45,7 @@ Run npm test and npm run check first. Use a disposable repo and authorized test 
 | Fast success | Actual exact foreground check exit observed; no specialist required; completed only at idle |
 | Standard success | Actual final check then fresh native critic child; lead cannot submit review; wait for child to settle |
 | Fail a real test, then fix | Failure returns to implementation; new digest and all fresh evidence |
-| Critic material finding | Same feedback; current approval cleared; retry limit stops |
+| Critic material finding | Same feedback; candidate verification/review cleared, existing plan authorization retained; retry limit stops |
 | Change file after validation/review | Old evidence does not certify new artifact; block at next gate |
 | Background or truncated shell result | Background not accepted; output digest scope stated; no false pass |
 | User clarification, cancel, restart, compaction | Pause/replan/cancel semantics; no mutation without valid lease; no silent resume |
@@ -54,6 +54,6 @@ Run npm test and npm run check first. Use a disposable repo and authorized test 
 | Unknown tool, worker and other plugins | Role denies honored; unrelated agent unchanged; no implicit sandbox claim |
 | Experimental idle hook disabled/unavailable | Report explicit blocker; no claim of automatic completion |
 
-Any host contract mismatch blocks promotion. Do not change the test oracle to make the host pass. See [verification](LIFECYCLE-VERIFICATION.md).
+Any host contract mismatch blocks promotion. Do not change the test oracle to make the host pass. See [historical verification](LIFECYCLE-VERIFICATION.md) and [CI evidence](CI.md).
 
 Pinned host source: [session hooks](https://github.com/anomalyco/opencode/blob/d98c6c183c72d0f9aa66108721b2a27c04936df2/packages/plugin/src/promise/session.ts), [shell structured output](https://github.com/anomalyco/opencode/blob/d98c6c183c72d0f9aa66108721b2a27c04936df2/packages/core/src/tool/plugin/shell.ts), [subagent output](https://github.com/anomalyco/opencode/blob/d98c6c183c72d0f9aa66108721b2a27c04936df2/packages/core/src/tool/plugin/subagent.ts), [promise hook failure adapter](https://github.com/anomalyco/opencode/blob/d98c6c183c72d0f9aa66108721b2a27c04936df2/packages/plugin/src/promise/adapter.ts), [storage](https://github.com/anomalyco/opencode/blob/d98c6c183c72d0f9aa66108721b2a27c04936df2/packages/plugin/src/promise/storage.ts).

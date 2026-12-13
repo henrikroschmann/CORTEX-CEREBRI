@@ -1,28 +1,41 @@
-# Continuous integration
+# Continuous integration and package build
 
-The [Cerebri CI workflow](../.github/workflows/ci.yml) runs on pushes, pull requests and manual dispatch. It uses Ubuntu 24.04 and Node 22.16.0, with read-only repository permissions, commit-pinned actions, no model credentials, no publishing, and a 15-minute timeout. A failure in any step fails the job; no continue-on-error gates.
+The [Cerebri CI workflow](../.github/workflows/ci.yml) runs on pushes, pull requests and manual dispatch with Ubuntu 24.04, Node pinned through .node-version (22.19.0), commit-pinned actions, read-only repository permissions, no model credentials or publishing, and a 15-minute timeout.
 
-## What is built and tested
+## Build locally
 
-1. Install the exact direct SDK dependency @opencode/plugin 2.5.1 with scripts disabled. If a checked-in lock is present, npm ci uses it; until one is committed, resolve a lock then use npm ci and retain the resolved lock with the artifact.
-2. Run syntax checks and the entire native Node test suite, including real Git fingerprint and existing lifecycle, knowledge and adapter tests.
-3. Build the actual npm tarball (plain ESM needs no transpilation). Validate every required core/plugin module, skill, reference and notice is packaged and exclude evaluator docs and test material.
-4. Install that tarball into a clean temporary consumer, import its public entrypoint with the actual installed SDK and run a complete deterministic orchestration test. Git repository, candidate fingerprints, source writes and foreground subprocess exit codes are real; host sessions, hooks, reviewer verdicts and model decisions are simulated. The fixture checks discovery/plan permissions, failed check feedback, fresh candidate, independent critic identity, review rework, stale reviewer rejection, waiting for background work, and final gate completion.
-5. Upload the tested tarball, SHA-256 manifest, pack inventory, commit/runtime identity and both dependency lockfiles for 14 days. The build never publishes to npm or deploys.
+Requires Node >=22.19.0 and npm. Use `npm ci --ignore-scripts` when a reviewed lock is committed; otherwise resolve with `npm install --ignore-scripts --engine-strict`.
 
-A green job means the package built, imported with the actual SDK, and these checks passed. It does NOT prove native OpenCode host activation, actual LLM tool selection, independent review quality, full security isolation or M1.3 baseline qualification.
-
-## Local equivalent
-
-    npm install --ignore-scripts --no-audit --no-fund
     npm run check
     npm test
     npm run build
 
-For the isolated consumer smoke follow the workflow steps. Do not execute evaluator-only artifacts in agent workspaces.
+The build uses native npm pack (no transpiler or bundler), parses the manifest, verifies the required inventory and hashes the tarball. Outputs in dist/:
+
+- cortex-cerebri-0.1.0-alpha.3.1.tgz
+- pack.json
+- SHA256SUMS
+
+Use `npm run build -- /absolute/output-directory` to choose another destination. The build stages output in a temporary directory, moves only validated artifacts, and removes staging on failure. Output filenames are versioned; do not mistake an older retained artifact for a successful current build. Check the command exit status and checksum. dist/, node_modules/ and tarballs are ignored by Git. npm lifecycle scripts are disabled in dependency install and pack.
+
+## CI gates
+
+1. Install exact direct @opencode/plugin 2.5.1 with scripts disabled and strict Node engines. Use npm ci with a committed lock if available; otherwise generate one and retain it.
+2. Run syntax checks and the complete Node suite.
+3. Run the same package build as local development, requiring all core/plugin modules, eight skills, sixteen references and notices while excluding tests, evaluator docs and secrets.
+4. Install the actual tarball in a clean consumer with strict engines, import the public entrypoint using the installed SDK, and execute deterministic orchestration: discover/plan permissions, real failed subprocess, correction and fresh fingerprint, simulated Critic finding, rework and revalidation, stale reviewer rejection, waiting for outstanding work, completion.
+5. Check the checksum and upload the tested tarball, manifest, checksum, build identity and resolved build/consumer locks for 14 days.
+
+Real Git, file writes and subprocess exits are exercised. Host session/hook delivery, reviewer verdicts and model decisions are simulated. No live OpenCode host, model or security boundary qualification is implied.
+
+## Historical observed evidence (alpha.3)
+
+The [main run 49088227216](https://github.com/henrikroschmann/CORTEX-CEREBRI/actions/runs/49088227216) at commit `78a938332a53d92e86959f2e955c42c604bf5915` completed successfully on 2026-12-13. Job 150998577784 reported 54/54 Node tests, 1/1 packed orchestration test, 34 packaged files (33 required), and successful artifact upload. Artifact 16664989092 was downloaded and its ZIP SHA-256 matched GitHub metadata; the contained tarball matched its SHA256SUMS (658925798030d5036a814c2eac4a6588ca76df2d254342e9269e1ecbc40fc7ce). This is historical evidence for alpha.3, not the new revision.
+
+The run emitted EBADENGINE warnings: @effect/platform-node 4.1.0, @effect/platform-node-shared 4.1.0 and undici 8.14.1 required Node >=22.19.0 while CI used 22.16.0. Alpha.3.1 aligns the engine declaration and CI pin and enables strict enforcement in repository and consumer installs. The old build itself did not fail. Deprecation warnings in upstream transitive dependencies also remain; do not silently override upstream dependency contracts.
 
 ## Reproducibility and promotion
 
-No committed lockfile exists at initial CI creation. The direct SDK and Node are pinned; transitive resolution is not immutable across runs until a reviewed package-lock.json is committed. CI retains both actual resolved locks for inspection. Commit a reviewed build lock from a successful trusted run and keep npm ci as the enforced installation path. The consumer lock is separately retained because its dependency tree may differ.
+No committed lockfile exists yet. The prior successful artifact contains build and consumer locks; review and commit a build lock before claiming immutable transitive resolution. CI retains newly resolved locks; it does not write to the repository or publish. Node version and direct SDK are pinned, but transitive versions can change without a checked-in lock. A strict install can fail on future dependency drift, which should be investigated rather than bypassed.
 
-Use the stable check name **Build and orchestration** as a required PR check after the first successful run. Branch protection is an owner/admin setting, not changed by this PR. Native OpenCode 2.5.1 runtime qualification remains a separate release gate documented in LIFECYCLE.md; it must not be relabeled as satisfied by this simulated-host suite.
+Use the stable check name **Build and orchestration** as a required PR check after successful qualification, with owner/admin authorization. Native OpenCode 2.5.1 qualification remains a separate gate in [LIFECYCLE.md](LIFECYCLE.md). M1.3 is still blocked.
