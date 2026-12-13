@@ -6,7 +6,7 @@ import { mkdtemp, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { execFileSync, spawnSync } from "node:child_process";
-import plugin from "cortex-cerebri";
+import plugin from "@henrikroschmann/cortex-cerebri";
 
 function host(directory) {
   const agents=new Map(), skills=new Map(), tools=new Map(), commands=new Map(), hooks=new Map(), stored=new Map(), notices=[];

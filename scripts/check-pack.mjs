@@ -10,7 +10,7 @@ const paths = new Set(pack.files.map(file => file.path));
 const pkg = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8"));
 assert.equal(pack.name, pkg.name);
 assert.equal(pack.version, pkg.version);
-assert.match(pack.filename, /^cortex-cerebri-[\w.-]+\.tgz$/);
+assert.equal(pack.filename, pkg.name.replace(/^@/, "").replace("/", "-") + "-" + pkg.version + ".tgz");
 const required = [
   "package.json", pkg.exports["."].replace(/^\.\//, ""),
   "core/policy.js", "core/knowledge.js", "core/lifecycle.js", "core/evidence.js",

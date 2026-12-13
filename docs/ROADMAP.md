@@ -10,6 +10,7 @@ Updated 2026-12-13. The owner authorized an original native plugin while M1.3 re
 | Alpha.2 | Implemented | sixteen conditional references, source traceability and role-checked retrieval |
 | Alpha.3 | Implemented; prior CI passed | lifecycle gates, evidence fingerprint, persistence, independent review and bounded feedback |
 | Alpha.3.1 | Packaging/documentation revision | compatible Node installation, validated build, CI re-run and owner review |
+| Alpha.3.2 distribution | Prepared; publishing pending | scoped package, fresh CI, manual release and second-machine smoke |
 | Native runtime qualification (alpha.4 goal) | Pending | real OpenCode activation, session/hook behavior, cancellation/recovery, permissions and failure injection |
 | Comparative evaluation | Blocked by baseline and host gates | matched trials, ablations, hidden graders, actual cost and changeability |
 | Personal production use / release | Pending | observed value, security/provider policy, license/distribution audit, reproducible installation and owner approval |
