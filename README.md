@@ -8,6 +8,10 @@ Cerebri is an experimental, risk-adaptive software engineering methodology for O
 
 **Status: 0.1.0-alpha.3 — managed engineering lifecycle on an experimental branch.** M1.3 environment freeze remains blocked; no comparative or live host claims. Eight core skills, sixteen references and native phase gates. See [Operation Lifecycle](docs/LIFECYCLE.md), [alpha setup](docs/ALPHA.md), [verification](docs/LIFECYCLE-VERIFICATION.md) and [knowledge synthesis](docs/KNOWLEDGE-SYNTHESIS.md).
 
+## Continuous integration
+
+[GitHub Actions — Cerebri CI](https://github.com/henrikroschmann/CORTEX-CEREBRI/actions) builds the npm package and runs the full contract suite plus an isolated packaged orchestration test. See [CI scope and limitations](docs/CI.md). Native host qualification remains separate.
+
 ## Engineering disciplines
 
 | Source | Intended contribution |
