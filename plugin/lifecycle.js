@@ -28,7 +28,7 @@ export const withNext=flow=>({...flow,next:flow.phase==="ready"&&flow.intentLock
   "Give the owner the plan and tell them: send 'execute plan' as a normal message to implement it. Then stop.":NEXT[flow.phase],...(flow.phase==="approval"?{presentToOwner:presentPlan(flow)}:{})});
 
 // Serialize state changes within this plugin process; OpenCode owns execution.
-export function createLifecycle(ctx,{capture,content,hash,inspect,prepare,now=()=>new Date().toISOString()}) {
+export function createLifecycle(ctx,{capture,content,hash,inspect,prepare,changed,now=()=>new Date().toISOString()}) {
   const leases=new Set(),pendingCommands=new Map(),admitted=new Map(),waiting=new Map();
   // Only an actual host user message can change intent or approve a plan.
   const unprefixed=text=>text.replace(/^Managed Cerebri request:\n/,"").trim();
@@ -48,7 +48,13 @@ export function createLifecycle(ctx,{capture,content,hash,inspect,prepare,now=()
       throw Error("Unsupported workflow storage");
     return f??null;
   }
-  const save=async(id,f)=>{await ctx.storage.set(key(id),f);return f;};
+  const save=async(id,f)=>{
+    f.revision=(f.revision??0)+1;
+    await ctx.storage.set(key(id),f);
+    // Observers only; publishing must never affect a transition.
+    try{changed?.(id,f.revision);}catch{}
+    return f;
+  };
   const owned=async(id)=>{
     const f=await load(id);
     if(waiting.has(id))throw Error("Previous validation still has outstanding receipts; wait for those checks to settle before starting the new request.");
@@ -251,6 +257,13 @@ export function createLifecycle(ctx,{capture,content,hash,inspect,prepare,now=()
         recovery:waiting.has(id)?"Previous validation receipts are outstanding; wait for them before the new request can start.":f&&!terminal(f.phase)&&!leases.has(id)?"Enter a new request, or use /cerebri-resume to recover the same request.":null};
     });
   }
+  // For observers: no session check here, the caller scopes the request.
+  async function view(id) {
+    return serial(async()=>{
+      const f=await load(id);
+      return {flow:describeFlow(f),revision:f?.revision??0,leased:leases.has(id)&&!waiting.has(id)};
+    });
+  }
   async function repositoryStatus(id,options) {
     await root(id);
     try { return await inspect(ctx.location.directory,options); }
@@ -447,5 +460,5 @@ export function createLifecycle(ctx,{capture,content,hash,inspect,prepare,now=()
         await notify(id,phaseMessage(next),next.phase!=="completed");
     }
   }
-  return {startCommand,abandonCommand,onPrompt,route,step,operate,status,repositoryStatus,control,permission,before,after,review,context,idle};
+  return {view,startCommand,abandonCommand,onPrompt,route,step,operate,status,repositoryStatus,control,permission,before,after,review,context,idle};
 }

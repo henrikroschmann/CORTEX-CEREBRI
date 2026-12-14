@@ -2,8 +2,11 @@ import { roles, riskFields, rulesFor, makeState, checkPermission, booleanSchema,
 import { knowledgeFor, knowledgeCatalog } from "../core/knowledge.js";
 import { createLifecycle, withNext, describeForOwner } from "./lifecycle.js";
 import { operationKinds } from "../core/operations.js";
+import { rpcDefinition } from "./rpc.js";
+import { snapshotFor } from "./view.js";
 export async function setupCerebri(ctx,skillEntries,parseModel,knowledge,dependencies){
- const lifecycle=createLifecycle(ctx,dependencies);
+ let publish;
+ const lifecycle=createLifecycle(ctx,{...dependencies,changed:(sessionID,revision)=>publish?.(sessionID,revision)});
  const state=makeState();
  const regs=[];
  const opts=ctx.options??{};
@@ -14,6 +17,12 @@ export async function setupCerebri(ctx,skillEntries,parseModel,knowledge,depende
  const register=async promise=>{const r=await promise;regs.push(r);};
  const cleanup=async()=>{const failures=[];for(const r of regs.reverse()){try{await r.dispose()}catch(e){failures.push(e)}}regs.length=0;if(failures.length)throw new AggregateError(failures,"Cerebri registration cleanup failed");};
  try{
+  // The sidebar is optional: a host without plugin RPC still gets the engineering gates.
+  if(ctx.rpc){
+    const rpc=await ctx.rpc.register(rpcDefinition,{snapshot:({sessionID})=>snapshotFor(ctx,lifecycle.view,sessionID)});
+    regs.push(rpc);
+    publish=(sessionID,revision)=>{rpc.events.emit("changed",{sessionID,revision}).catch(()=>{});};
+  }
   await register(ctx.skill.transform(editor=>{for(const entry of skillEntries){if(editor.get(entry.id))throw new Error("Cerebri skill ID collision: "+entry.id);editor.add(entry);}}));
   await register(ctx.agent.transform(editor=>{for(const [id,role] of Object.entries(roles)){if(editor.get(id))throw new Error("Cerebri agent ID collision: "+id);editor.update(id,agent=>{agent.description=role.description;agent.mode=role.mode;agent.instructions=role.instructions+"\nUse native skill IDs with the cerebri- prefix. Call cerebri_knowledge with a permitted category (e.g. design) to list its exact reference IDs, or with an exact ID to retrieve one reference. Do not load the entire library. Apply reuse and scope discipline continuously; retrieval is not evidence that a technique was followed.";agent.permissions=rulesFor(id,role);if(parsedModels[id])agent.model=parsedModels[id];});}if(opts.defaultAgent===true)editor.default("cerebri");}));
   await register(ctx.tool.transform(editor=>{
