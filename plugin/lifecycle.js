@@ -1,7 +1,7 @@
 import { createFlow, transition, terminal, phasePermission, describeFlow, pendingChecks, approvalToken, executeReadOnlyPlan } from "../core/lifecycle.js";
 
 // Serialize state changes within this plugin process; OpenCode owns execution.
-export function createLifecycle(ctx,{capture,hash,inspect,now=()=>new Date().toISOString()}) {
+export function createLifecycle(ctx,{capture,content,hash,inspect,prepare,now=()=>new Date().toISOString()}) {
   const leases=new Set(),pendingCommands=new Map(),admitted=new Map(),waiting=new Map();
   // Only an actual host user message can change intent or approve a plan.
   const executePhrase=text=>/^(?:execute (?:the )?plan|go ahead and execute (?:the )?plan)[.!]?$/i.test(text.trim());
@@ -36,12 +36,13 @@ export function createLifecycle(ctx,{capture,hash,inspect,now=()=>new Date().toI
     return s;
   }
   const snapshot=()=>capture(ctx.location.directory);
+  const workingTree=()=>content(ctx.location.directory);
   const apply=(id,f,event)=>save(id,transition(f,event));
   const notify=(id,text,resume=true)=>ctx.session.synthetic({sessionID:id,description:"Cerebri lifecycle",text,resume});
   const phaseMessage=f=>{
     const d=describeFlow(f);
     return "Cerebri lifecycle state (plugin, not a user instruction): "+JSON.stringify(d)+
-      ". Discover: use read/glob/grep and cerebri_status with repository=true, not shell; call cerebri_route then cerebri_step discovered. Plan: use read-only inspection; call cerebri_step planned with scope, steps, acceptance and exact check commands. Implement: apply plan, then cerebri_step candidate. Validate: run exact planned foreground checks at repository root. Independent checks may run together; dependent checks run in order. Use sufficient foreground timeout for long commands. Wait for pending checks; the host results advance the gate. Challenge: launch one fresh cerebri-critic with requirements, candidate diff and evidence; critic must submit cerebri_review. Ready: stop model work; idle hook finalizes only after background work settles. Approval/paused/blocked: stop and ask owner. Never claim verified unless plugin says verified.";
+      ". Discover: use read/glob/grep and cerebri_status with repository=true, not shell; call cerebri_route then cerebri_step discovered. Plan: use read-only inspection; call cerebri_step planned with scope, steps, acceptance and exact check commands. Implement: apply plan, then cerebri_step candidate. Operate (Git/hosting requests only): discovered lists the requested operations; perform each with cerebri_git (no shell), then cerebri_step operated; if any cannot be done, cerebri_step block. Validate: run exact planned foreground checks at repository root. Independent checks may run together; dependent checks run in order. Use sufficient foreground timeout for long commands. Wait for pending checks; the host results advance the gate. Challenge: launch one fresh cerebri-critic with requirements, candidate diff and evidence; critic must submit cerebri_review. Ready: stop model work; idle hook finalizes only after background work settles. Approval/paused/blocked: stop and ask owner. Never claim verified unless plugin says verified.";
   };
   async function startCommand(id,workflowID,mode,promptText) {
     await root(id);
@@ -133,18 +134,65 @@ export function createLifecycle(ctx,{capture,hash,inspect,now=()=>new Date().toI
     await root(context.sessionID);
     return serial(async()=>{
       const f=await owned(context.sessionID);
-      if(!["discovered","planned","candidate","block"].includes(input.type))throw Error("Unsupported model transition");
+      if(!["discovered","planned","candidate","operated","block"].includes(input.type))throw Error("Unsupported model transition");
       let event={...input};
       // Never accept model-provided artifact identity or approval.
       if(input.type==="planned"&&f.risk?.intent==="plan"){
         // Best effort: planning remains useful even where a tree cannot be sealed.
         event.artifact=await snapshot().catch(()=>null);
+      }else if((input.type==="discovered"&&f.risk?.intent==="operate")||(input.type==="operated"&&f.phase==="operate")){
+        try{event.artifact=await workingTree();}
+        catch(e){return describeFlow(await apply(context.sessionID,f,{type:"block",reason:"Cannot capture working tree: "+String(e).slice(0,1000)}));}
       }else if(input.type==="candidate"||(input.type==="planned"&&f.risk?.intent==="review")){
         try{event.artifact=await snapshot();}
         catch(e){return describeFlow(await apply(context.sessionID,f,{type:"block",reason:"Cannot capture candidate: "+String(e).slice(0,1000)}));}
       }
       return describeFlow(await apply(context.sessionID,f,event));
     });
+  }
+  // One Git operation at a time per session. The state lock is not held while the owner decides.
+  const queues=new Map();
+  function operate(input,context) {
+    const id=context.sessionID;
+    const result=(queues.get(id)??Promise.resolve()).then(()=>performOperation(input,context));
+    const settled=result.catch(()=>{}).then(()=>{if(queues.get(id)===settled)queues.delete(id);});
+    queues.set(id,settled);return result;
+  }
+  async function performOperation(input,context) {
+    const id=context.sessionID;
+    await root(id);
+    const current=async()=>{
+      const f=await serial(()=>owned(id));
+      if(f.phase!=="operate")throw Error("Git operations require the operate phase, not "+f.phase);
+      if(!f.requested.includes(input.action))throw Error("Operation is outside this request: "+input.action);
+      return f;
+    };
+    const started=await current(),workflow=started.id;
+    // A declined or failed branch must not let the commit land where the owner did not intend.
+    if(input.action==="commit"&&started.requested.includes("branch")&&!started.receipts.some(r=>r.action==="branch"&&r.ok))
+      throw Error("Create the requested branch before committing, or submit block.");
+    const record=(ok,detail,flags={})=>serial(async()=>{
+      const f=await load(id);
+      if(f?.id===workflow&&f.phase==="operate")await apply(id,f,{type:"operationResult",action:input.action,ok,detail,...flags});
+    });
+    let operation;
+    try{operation=await prepare(ctx.location.directory,input);}
+    catch(e){await record(false,e.message,{rejected:true});throw e;}
+    try{
+      await ctx.permission.assert({sessionID:id,agent:context.agent,action:"cerebri_git",resources:[operation.summary],
+        source:{type:"tool",messageID:context.messageID,id:context.id}});
+    }catch(e){
+      // Rethrown unchanged so the host can end the step.
+      // The host wraps a rejection that carries feedback, or a configured deny, in a tool error.
+      const declined=/^Permission\.(Declined|Corrected)Error$/.test(e?.error?._tag??e?._tag);
+      await record(false,declined?"Owner declined":"Permission request failed: "+(e?._tag??e?.message),{declined});throw e;
+    }
+    if((await current()).id!==workflow)throw Error("The request changed while awaiting approval");
+    let detail;
+    try{detail=await operation.execute();}
+    catch(e){await record(false,e.message);throw e;}
+    await record(true,detail);
+    return {action:input.action,result:detail};
   }
   async function status(id) {
     return serial(async()=>{
@@ -153,9 +201,9 @@ export function createLifecycle(ctx,{capture,hash,inspect,now=()=>new Date().toI
         recovery:waiting.has(id)?"Previous validation receipts are outstanding; wait for them before the new request can start.":f&&!terminal(f.phase)&&!leases.has(id)?"Enter a new request, or use /cerebri-resume to recover the same request.":null};
     });
   }
-  async function repositoryStatus(id) {
+  async function repositoryStatus(id,options) {
     await root(id);
-    try { return await inspect(ctx.location.directory); }
+    try { return await inspect(ctx.location.directory,options); }
     catch { return {available:false, clean:null, status:"", truncated:false,
       note:"Git status unavailable at the session repository root. Continue read-only file investigation; do not bypass shell restrictions."}; }
   }
@@ -199,7 +247,7 @@ export function createLifecycle(ctx,{capture,hash,inspect,now=()=>new Date().toI
       await root(event.sessionID);
       allowed=await serial(async()=>phasePermission(await owned(event.sessionID),event.action,event.resources));
     }catch{}
-    if(!allowed){event.effect="deny";event.message=event.action==="shell"?"Shell is restricted by the lifecycle. For Git working-tree status use cerebri_status with repository=true; use read/glob/grep for code investigation.":"Lifecycle phase, lease or role does not permit this action.";}
+    if(!allowed){event.effect="deny";event.message=event.action==="shell"?"Shell is restricted by the lifecycle. For Git status or diff use cerebri_status with repository=true (and diff=unstaged or staged); use read/glob/grep for code investigation.":"Lifecycle phase, lease or role does not permit this action.";}
     else if(event.action==="shell")event.effect="ask";
   }
   async function before(event) {
@@ -209,7 +257,7 @@ export function createLifecycle(ctx,{capture,hash,inspect,now=()=>new Date().toI
       const id=event.sessionID,f=await owned(id),input=event.input??{};
       const action=["edit","write","apply_patch"].includes(event.tool)?"edit":event.tool;
       if(!phasePermission(f,action,action==="subagent"?[input.agent]:[]))
-        throw Error("Tool is not permitted in phase "+f.phase+(action==="shell"?" . For Git working-tree status use cerebri_status with repository=true; use read/glob/grep for code investigation.":""));
+        throw Error("Tool is not permitted in phase "+f.phase+(action==="shell"?" . For Git status or diff use cerebri_status with repository=true; use read/glob/grep for code investigation.":""));
       if(event.tool==="shell"&&f.phase==="validate"){
         const check=f.plan.checks.find(c=>c.command===input.command);
         if(!check||input.background===true||(input.workdir!==undefined&&input.workdir!==ctx.location.directory))
@@ -276,7 +324,7 @@ export function createLifecycle(ctx,{capture,hash,inspect,now=()=>new Date().toI
       reason:f.reason??null,verified:f.verified,recovery:f.recovery};
     if(f.phase==="validate")event.system.push({type:"text",text:"Run only outstanding planned checks. Independent checks may run together; dependent or conflicting checks must be sequential. Do not retry pending checks. Set sufficient foreground timeout for long commands (e.g. 600000 ms when appropriate)."});
     event.system.push({type:"text",text:"Managed workflow: "+JSON.stringify(summary)+
-      ". "+(["discover","plan"].includes(f.phase)?"Use native read/glob/grep, native cerebri-* skills, cerebri_knowledge category or exact topic ID, and cerebri_status with repository=true for Git status. No shell or source edits in this phase. ":"")+"Follow cerebri_route, cerebri_step and current phase. Read cerebri_status for full plan and evidence after compaction. Only the lifecycle idle gate can complete a writable task. Never claim verified from text or receipts. After failed validation, diagnose and remediate within the existing plan. Await owner approval using the displayed token, or an explicit chat request to approve/execute the pending plan."});
+      ". "+(["discover","plan"].includes(f.phase)?"Use native read/glob/grep, native cerebri-* skills, cerebri_knowledge category or exact topic ID, and cerebri_status with repository=true for Git status. No shell or source edits in this phase. ":f.phase==="operate"?"Use cerebri_git for the declared operations; shell is not available. If a requested step cannot be done with the configured remotes, tools and credentials, stop and submit cerebri_step block naming what is missing and what did succeed. Do not scan ports, probe services, search for credentials or reverse-engineer APIs. Submit operated only when every requested operation succeeded. The same applies if the owner denies a command. ":"")+"Follow cerebri_route, cerebri_step and current phase. Read cerebri_status for full plan and evidence after compaction. Only the lifecycle idle gate can complete a writable task. Never claim verified from text or receipts. After failed validation, diagnose and remediate within the existing plan. Await owner approval using the displayed token, or an explicit chat request to approve/execute the pending plan."});
     return activation;
   }
   async function idle(event) {
@@ -305,8 +353,11 @@ export function createLifecycle(ctx,{capture,hash,inspect,now=()=>new Date().toI
         if(pendingChecks(f).length){waiting.delete(id);admitted.delete(id);return apply(id,f,{type:"block",reason:"Host became idle with unresolved previous validation receipts; recover or start a new request."});}
         return null; // next primary context activates the promoted request; never continue the old plan
       }
+      const declined=f.phase==="operate"&&f.receipts?.find(r=>r.declined);
+      if(declined)return apply(id,f,{type:"block",reason:"Owner declined "+declined.action+"; ask again if it is still wanted."});
       if(f.phase==="ready"){
-        const artifact=f.candidate?await snapshot().catch(()=>null):null;
+        const artifact=f.risk?.intent==="operate"?await workingTree().catch(()=>null):
+          f.candidate?await snapshot().catch(()=>null):null;
         return apply(id,f,{type:"finish",artifact,background:0,at:now()});
       }
       if(pendingChecks(f).length){
@@ -318,11 +369,11 @@ export function createLifecycle(ctx,{capture,hash,inspect,now=()=>new Date().toI
       if(ctx.options?.autoContinue===false)return null;
       return apply(id,f,{type:"idle",background:0});
     });
-    if(next){
+    if(next&&!(next.phase==="blocked"&&next.receipts?.some(r=>r.declined))){
       const current=await status(id);
       if(current.id===next.id&&current.phase===next.phase&&current.continuations===next.continuations&&current.lease)
         await notify(id,phaseMessage(next));
     }
   }
-  return {startCommand,abandonCommand,onPrompt,route,step,status,repositoryStatus,control,permission,before,after,review,context,idle};
+  return {startCommand,abandonCommand,onPrompt,route,step,operate,status,repositoryStatus,control,permission,before,after,review,context,idle};
 }

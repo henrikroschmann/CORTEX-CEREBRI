@@ -238,3 +238,30 @@ test("queued approval of an old read-only plan cannot execute a replacement plan
  await l.context(visible("oldConsent"));assert.equal((await l.status("root")).phase,"ready");
  assert.equal((await l.status("root")).id,"revision");
 });
+test("operations are confirmed, scoped, observed and never use shell",async()=>{
+ const x=fixture(),seen=[],asked=[],ran=[];let reject=false,fail=true;
+ x.deps.content=async directory=>{seen.push(directory);return A;};
+ x.deps.prepare=async(directory,input)=>({summary:input.action+" x",execute:async()=>{if(input.action==="push"&&fail)throw Error("no remote");ran.push(input.action);return "ok";}});
+ x.ctx.permission={assert:async request=>{asked.push(request);if(reject)throw Error("rejected");}};
+ const l=x.create();await prompt(l,{sessionID:"root",messageID:"ops",prompt:{text:"commit and push"}});
+ await l.route({...risk,intent:"operate"},lead);
+ await assert.rejects(l.operate({action:"commit"},lead),/require the operate phase/);
+ await l.step({type:"discovered",summary:"branch",operations:["commit","push"]},lead);
+ const shellEvent={agent:"cerebri",sessionID:"root",action:"shell",resources:["git push"],effect:"allow"};
+ await l.permission(shellEvent);assert.equal(shellEvent.effect,"deny");
+ await assert.rejects(l.operate({action:"pr"},lead),/outside this request/);assert.equal(asked.length,0);
+ reject=true;await assert.rejects(l.operate({action:"commit"},lead),/rejected/);assert.deepEqual(ran,[]);reject=false;
+ await l.operate({action:"commit"},lead);assert.deepEqual(asked.at(-1).resources,["commit x"]);assert.equal(asked.at(-1).action,"cerebri_git");
+ await assert.rejects(l.operate({action:"push"},lead),/no remote/);
+ await assert.rejects(l.step({type:"operated",summary:"pushed"},lead),/No successful result for: push/);
+ fail=false;await l.operate({action:"push"},lead);
+ await l.step({type:"operated",summary:"pushed"},lead);await l.idle({sessionID:"root",background:[]});
+ const final=await l.status("root");assert.equal(final.phase,"completed");assert.equal(final.verified,false);
+ assert.equal(seen.every(d=>d==="/repo"),true);
+});
+test("a stray operated report cannot block an unrelated workflow",async()=>{
+ const x=fixture();x.deps.content=async()=>{throw Error("symlink");};
+ const l=x.create();await setup(l);
+ await assert.rejects(l.step({type:"operated",summary:"x"},lead),/Transition not allowed/);
+ assert.equal((await l.status("root")).phase,"implement");
+});

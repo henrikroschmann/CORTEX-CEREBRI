@@ -1,4 +1,5 @@
-import { classify } from "./policy.js";
+import { classify, normalizeRisk, intents } from "./policy.js";
+import { operationKinds } from "./operations.js";
 
 export const terminal = phase => ["completed","blocked","cancelled"].includes(phase);
 const clone = value => JSON.parse(JSON.stringify(value));
@@ -23,9 +24,9 @@ const material = finding => ["blocker","major"].includes(finding.severity);
 
 export function createFlow(workflowID,intentLock=null) {
   id(workflowID);
-  if(![null,"change","plan","review","explain"].includes(intentLock))throw Error("Invalid intent");
+  if(intentLock!==null&&!intents.includes(intentLock))throw Error("Invalid intent");
   return {version:1,id:workflowID,intentLock,promptID:null,previousRequest:null,phase:"discover",risk:null,decision:null,floor:null,
-    discovery:null,plan:null,planVersion:0,planArtifact:null,forceApproval:false,approval:null,candidate:null,evidence:[],
+    discovery:null,baseline:null,operation:null,requested:[],receipts:[],plan:null,planVersion:0,planArtifact:null,forceApproval:false,approval:null,candidate:null,evidence:[],
     review:null,reviewChild:null,reviewLaunch:null,pendingChecks:[],validationIssue:null,remediation:[],attempts:0,
     continuations:0,idlePhase:null,idleCount:0,reason:null,lastFailure:null,verified:false,verifiedAt:null};
 }
@@ -66,22 +67,49 @@ export function transition(previous,event) {
   switch(event.type) {
     case "route": {
       requirePhase(f,"discover");
-      const d=classify(event.risk);
-      if(f.intentLock&&event.risk.intent!==f.intentLock)throw Error("Command intent is locked");
+      const risk=normalizeRisk(event.risk),d=classify(risk);
+      if(f.intentLock&&risk.intent!==f.intentLock)throw Error("Command intent is locked");
       if(f.floor){
         const rank={fast:0,standard:1,deep:2};
         if(rank[d.profile]<rank[f.floor.profile]||(f.floor.readOnly&&!d.readOnly)||
-           (f.floor.approvalRequired&&!(f.forceApproval||event.risk.consequential||!event.risk.clear||event.risk.crossBoundary)))
+           (f.floor.approvalRequired&&!(f.forceApproval||risk.consequential||!risk.clear||risk.crossBoundary)))
           throw Error("Cannot lower risk or approval requirement within this workflow");
       }
-      f.risk=clone(event.risk);f.decision=d;
-      f.floor={profile:d.profile,readOnly:d.readOnly,approvalRequired:!!needsApproval(f)};
-      f.intentLock??=event.risk.intent;return f;
+      f.risk=risk;f.decision=d;
+      f.floor={profile:d.profile,readOnly:d.readOnly,approvalRequired:risk.intent!=="operate"&&!!needsApproval(f)};
+      f.intentLock??=risk.intent;return f;
     }
     case "discovered":
       requirePhase(f,"discover");if(!f.decision)throw Error("Classify before discovery exit");
-      f.discovery={summary:text(event.summary,"discovery"),reuse:text(event.reuse,"reuse decision")};
+      // A Git-only request has no code-reuse decision to record.
+      f.discovery={summary:text(event.summary,"discovery"),
+        reuse:text(f.risk.intent==="operate"?event.reuse??"not applicable":event.reuse,"reuse decision")};
+      if(f.risk.intent==="operate"){
+        const requested=[...new Set(list(event.operations,"operations"))];
+        if(requested.some(x=>!operationKinds.includes(x)))throw Error("Unknown operation; use "+operationKinds.join(", "));
+        f.requested=requested;f.receipts=[];f.baseline=digest(event.artifact);f.phase="operate";return f;
+      }
       f.phase="plan";return f;
+    case "operationResult":
+      requirePhase(f,"operate");
+      if(!f.requested.includes(event.action))throw Error("Operation is outside this request: "+event.action);
+      // A call rejected before anything ran does not undo an earlier success.
+      if(event.rejected===true&&f.receipts.some(r=>r.action===event.action&&r.ok))return f;
+      // Latest outcome per action, in the order they happened.
+      f.receipts=f.receipts.filter(r=>r.action!==event.action).concat({action:event.action,ok:event.ok===true,
+        declined:event.declined===true,detail:String(event.detail).slice(0,500)});
+      return f;
+    case "operated":
+      requirePhase(f,"operate");
+      // Completion rests on observed results, not on the model's report.
+      const missing=f.requested.filter(a=>!f.receipts.some(r=>r.action===a&&r.ok));
+      if(missing.length)throw Error("No successful result for: "+missing.join(", ")+". Run it with cerebri_git, or submit block.");
+      const at=action=>f.receipts.findIndex(r=>r.action===action);
+      if(f.requested.includes("push")&&f.requested.includes("commit")&&at("push")<at("commit"))
+        throw Error("The latest commit is not pushed. Push again, or submit block.");
+      f.operation=text(event.summary,"operation summary");
+      if(event.artifact!==f.baseline)return block(f,"Working-tree content changed during operations; files written inside the repository count. Inspect git status.");
+      f.phase="ready";return f;
     case "planned":
       requirePhase(f,"plan");f.plan=parsePlan(event,f.decision.readOnly);f.planVersion++;
       f.approval=null;invalidate(f);
@@ -167,6 +195,7 @@ export function transition(previous,event) {
     case "finish":
       requirePhase(f,"ready");if(event.background!==0)throw Error("Background work remains");
       if(f.candidate&&event.artifact!==f.candidate)return block(f,"Candidate changed before delivery");
+      if(f.risk.intent==="operate"&&event.artifact!==f.baseline)return block(f,"Working-tree content changed during operations; files written inside the repository count. Inspect git status.");
       if(!f.decision.readOnly&&(!allChecksPassed(f)||
           (f.decision.reviewRequired&&(f.review?.verdict!=="APPROVED"||f.review.artifact!==f.candidate))))
         throw Error("Required verification or review missing");
@@ -177,7 +206,7 @@ export function transition(previous,event) {
       f.phase="paused";f.reason=event.reason??"Paused";invalidate(f);f.approval=null;return f;
     case "resume":
       requirePhase(f,"paused","blocked");invalidate(f);f.approval=null;f.plan=null;f.discovery=null;f.risk=null;f.decision=null;
-      f.phase="discover";f.reason=null;f.idlePhase=null;f.idleCount=0;return f;
+      f.baseline=null;f.operation=null;f.requested=[];f.receipts=[];f.phase="discover";f.reason=null;f.idlePhase=null;f.idleCount=0;return f;
     case "cancel":
       if(f.phase==="completed")throw Error("Completed workflow cannot be cancelled");
       invalidate(f);f.phase="cancelled";f.reason="Owner cancelled";return f;
@@ -224,7 +253,7 @@ export function phasePermission(f,action,resources=[]) {
 export function describeFlow(f) {
   if(!f)return {phase:"not-started",verified:false};
   return {id:f.id,phase:f.phase,intentLock:f.intentLock,previousRequest:f.previousRequest??null,profile:f.decision?.profile??null,routing:f.decision,scope:f.plan?.scope??null,
-    plan:f.plan,planArtifact:f.planArtifact??null,approvalToken:f.phase==="approval"?approvalToken(f):null,
+    plan:f.plan,operation:f.operation??null,requested:f.requested??[],receipts:f.receipts??[],planArtifact:f.planArtifact??null,approvalToken:f.phase==="approval"?approvalToken(f):null,
     candidate:f.candidate,checks:f.evidence,pendingChecks:pendingChecks(f),validationIssue:f.validationIssue??null,review:f.review,lastFailure:f.lastFailure,attempts:f.attempts,
     continuations:f.continuations,reason:f.reason,verified:f.verified,verifiedAt:f.verifiedAt,
     limitation:"Verified means planned foreground shell exits and applicable critic gate observed on a matching tracked/nonignored snapshot at completion; not independent test coverage, security or human release approval."};

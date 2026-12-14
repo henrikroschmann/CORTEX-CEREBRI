@@ -4,7 +4,8 @@ import { Plugin, Skill, Model } from "@opencode/plugin";
 import { catalog } from "../core/policy.js";
 import { setupCerebri } from "./adapter.js";
 import { loadKnowledge } from "../core/knowledge.js";
-import { captureArtifact, hashText, inspectRepository } from "../core/evidence.js";
+import { captureArtifact, captureContent, hashText, inspectRepository } from "../core/evidence.js";
+import { prepareOperation } from "../core/operations.js";
 import { randomUUID } from "node:crypto";
 
 export default Plugin.define({
@@ -18,6 +19,6 @@ export default Plugin.define({
       return {id: Skill.ID.make("cerebri-" + id), name: Skill.Name.make("cerebri-" + id), description, path: Skill.Info.fields.path.make(path), content: raw.slice(end+5).trim(), autoinvoke: false};
     }));
     const knowledge = await loadKnowledge(relative => readFile(new URL("../" + relative, import.meta.url), "utf8"));
-    return setupCerebri(ctx, entries, value => Model.Ref.parse(value), knowledge, {capture:captureArtifact,hash:hashText,inspect:inspectRepository,newID:randomUUID});
+    return setupCerebri(ctx, entries, value => Model.Ref.parse(value), knowledge, {capture:captureArtifact,content:captureContent,hash:hashText,inspect:inspectRepository,prepare:prepareOperation,newID:randomUUID});
   },
 });

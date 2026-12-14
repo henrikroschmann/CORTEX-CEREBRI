@@ -13,7 +13,7 @@ assert.equal(pack.version, pkg.version);
 assert.equal(pack.filename, pkg.name.replace(/^@/, "").replace("/", "-") + "-" + pkg.version + ".tgz");
 const required = [
   "package.json", pkg.exports["."].replace(/^\.\//, ""),
-  "core/policy.js", "core/knowledge.js", "core/lifecycle.js", "core/evidence.js",
+  "core/policy.js", "core/knowledge.js", "core/lifecycle.js", "core/evidence.js", "core/operations.js",
   "plugin/adapter.js", "plugin/lifecycle.js", "THIRD_PARTY_NOTICES.md",
   ...catalog.map(s => "skills/" + s.id + "/SKILL.md"),
   ...knowledgeCatalog.map(s => "skills/" + s.id.replace("/", "/references/") + ".md"),

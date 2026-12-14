@@ -54,7 +54,7 @@ test("installed plugin: discovery, plan, real failed check, correction, critic r
     assert.equal(plugin.id,"cortex-cerebri");
     cleanup=await plugin.setup(h.ctx);
     assert.equal(h.defaultAgent(),"cerebri");assert.equal(h.agents.size,5);assert.equal(h.skills.size,8);
-    assert.equal(h.tools.size,5);assert.equal(h.commands.size,8);
+    assert.equal(h.tools.size,6);assert.equal(h.commands.size,8);
     for(const name of ["prompt","context","experimental.idle","evaluate","execute.before","execute.after"])
       assert.ok(h.hooks.has(name),name);
     const call=async(name,input={},context=lead)=>JSON.parse((await h.tools.get(name).execute(input,context)).content);
