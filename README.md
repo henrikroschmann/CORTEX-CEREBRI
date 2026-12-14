@@ -6,7 +6,7 @@
 
 Cerebri is an original, risk-adaptive engineering methodology implemented as a native OpenCode V2 plugin. It combines repository discovery, architectural reasoning, reuse-first simplicity, disciplined implementation, empirical verification and independent review under one managed lifecycle. It is not a Superpowers wrapper or another agent runtime.
 
-**Status:** `0.1.0-alpha.3.4` — managed lifecycle alpha, discovery and concurrent validation fixes, with versioned GitHub Packages distribution. Experimental; publication requires a successful release workflow. The previous alpha.3 build passed its full Node suite and packaged orchestration smoke on GitHub Actions. Live OpenCode host qualification, the frozen evaluation baseline and comparative evidence are still outstanding. See [CI evidence](docs/CI.md).
+**Status:** `0.1.0-alpha.3.5` — managed lifecycle alpha, conversational request handoff, discovery and concurrent validation fixes, with versioned GitHub Packages distribution. Experimental; publication requires a successful release workflow. The previous alpha.3 build passed its full Node suite and packaged orchestration smoke on GitHub Actions. Live OpenCode host qualification, the frozen evaluation baseline and comparative evidence are still outstanding. See [CI evidence](docs/CI.md).
 
 [![Cerebri CI](https://github.com/henrikroschmann/CORTEX-CEREBRI/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/henrikroschmann/CORTEX-CEREBRI/actions/workflows/ci.yml)
 
@@ -20,7 +20,7 @@ Cerebri is an original, risk-adaptive engineering methodology implemented as a n
 
 ## Install a released package
 
-After the first successful release, install the scoped package `@henrikroschmann/cortex-cerebri@0.1.0-alpha.3.4` using [registry authentication and OpenCode configuration](docs/DISTRIBUTION.md). No source checkout is required. GitHub Packages requires a read token even for public packages. For contributors and local development, use the quick start below.
+After the first successful release, install the scoped package `@henrikroschmann/cortex-cerebri@0.1.0-alpha.3.5` using [registry authentication and OpenCode configuration](docs/DISTRIBUTION.md). No source checkout is required. GitHub Packages requires a read token even for public packages. For contributors and local development, use the quick start below.
 
 ## Quick start
 
@@ -98,7 +98,7 @@ flowchart TD
     Y -->|Stale artifact| B
 ```
 
-This is the writable path. Read-only planning/explanation finishes without writable certification; review-only requests report findings without remediation. A failed check or material review finding clears affected evidence and returns to implementation. Two remediation rounds per finding/check identifier and four globally; automatic continuation is capped at eight total and two in one stalled phase. New user input pauses an active workflow; restart requires explicit replan. Native idle-hook scheduling is experimental.
+This is the writable path. Read-only planning/explanation finishes without writable certification; review-only requests report findings without remediation. A failed check or material review finding clears affected evidence and returns to implementation. Two remediation rounds per finding/check identifier and four globally; automatic continuation is capped at eight total and two in one stalled phase. A real new user request starts a new lifecycle in the same conversation when it becomes visible to the model. An unchanged structured read-only plan can be executed by saying “go ahead and execute plan”; an exact pending writable plan can be approved in chat. Changed or incomplete plans require fresh planning and approval. Resume recovers the same request, not a new intent. Native idle-hook scheduling is experimental.
 
 | Profile | Planning and execution | Review |
 | --- | --- | --- |

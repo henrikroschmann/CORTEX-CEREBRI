@@ -1,10 +1,11 @@
-import { createFlow, transition, terminal, phasePermission, describeFlow, pendingChecks, approvalToken } from "../core/lifecycle.js";
+import { createFlow, transition, terminal, phasePermission, describeFlow, pendingChecks, approvalToken, executeReadOnlyPlan } from "../core/lifecycle.js";
 
 // Serialize state changes within this plugin process; OpenCode owns execution.
 export function createLifecycle(ctx,{capture,hash,inspect,now=()=>new Date().toISOString()}) {
-  const leases=new Set(),pendingCommands=new Map(),admitted=new Map(),waiting=new Set();
+  const leases=new Set(),pendingCommands=new Map(),admitted=new Map(),waiting=new Map();
   // Only an actual host user message can change intent or approve a plan.
-  const approvalPhrase=text=>/^(?:approve (?:the )?plan|execute (?:the )?plan|go ahead and execute (?:the )?plan)[.!]?$/i.test(text.trim());
+  const executePhrase=text=>/^(?:execute (?:the )?plan|go ahead and execute (?:the )?plan)[.!]?$/i.test(text.trim());
+  const approvalPhrase=text=>executePhrase(text)||/^(?:approve (?:the )?plan|go ahead)[.!]?$/i.test(text.trim());
   let tail=Promise.resolve();
   const key=id=>"lifecycle/v1/"+id;
   function serial(fn) {
@@ -72,7 +73,8 @@ export function createLifecycle(ctx,{capture,hash,inspect,now=()=>new Date().toI
       // submit this transition and a later plan cannot inherit this consent.
       const ownerApproval=!matched&&f?.phase==="approval"&&leases.has(id)&&
         !waiting.has(id)&&approvalPhrase(event.prompt.text)?approvalToken(f):null;
-      messages.set(event.messageID,{mode:matched?command.mode:null,ownerApproval});
+      const ownerExecution=!matched&&f?.risk?.intent==="plan"&&["ready","completed"].includes(f.phase)&&f.plan&&executePhrase(event.prompt.text)?approvalToken(f):null;
+      messages.set(event.messageID,{mode:matched?command.mode:null,ownerApproval,ownerExecution});
       admitted.set(id,messages);
     });
   }
@@ -90,7 +92,7 @@ export function createLifecycle(ctx,{capture,hash,inspect,now=()=>new Date().toI
       const latest=visible.at(-1),request=messages.get(latest.id),f=await load(id);
       if(f&&pendingChecks(f).length){
         // Keep receipts matchable; deny new mutations/transitions until settled.
-        waiting.add(id);return "waiting";
+        waiting.set(id,latest.id);return "waiting";
       }
       waiting.delete(id);
       for(const m of visible)messages.delete(m.id);
@@ -101,9 +103,23 @@ export function createLifecycle(ctx,{capture,hash,inspect,now=()=>new Date().toI
         const next=transition(f,{type:"approve",token:request.ownerApproval});
         next.promptID=latest.id;await save(id,next);return "approved";
       }
+      // Only a complete, unchanged structured plan is eligible for direct
+      // execution. Ordinary owner requests still start a fresh lifecycle.
+      if(request.ownerExecution){
+        if(!f||approvalToken(f)!==request.ownerExecution||f.risk?.intent!=="plan"||
+           !["ready","completed"].includes(f.phase))return "stale-approval";
+        if(leases.has(id)&&f.planArtifact&&f.plan?.checks?.length){
+          const artifact=await snapshot().catch(()=>null);
+          if(artifact===f.planArtifact){
+            const next=executeReadOnlyPlan(f,latest.id,artifact);
+            await save(id,next);leases.add(id);return "executing-plan";
+          }
+        }
+      }
       // A real new user request gets its own identity and a clean authorization
       // and evidence state. Keep just the prior plan as advisory context.
-      const next=createFlow(latest.id,request.mode);
+      const next=createFlow(latest.id,request.ownerExecution?"change":request.mode);
+      if(request.ownerExecution)next.forceApproval=true;
       next.promptID=latest.id;
       if(f)next.previousRequest={id:f.id,phase:f.phase,intent:f.intentLock,plan:f.plan};
       await save(id,next);leases.add(id);return "new";
@@ -120,7 +136,10 @@ export function createLifecycle(ctx,{capture,hash,inspect,now=()=>new Date().toI
       if(!["discovered","planned","candidate","block"].includes(input.type))throw Error("Unsupported model transition");
       let event={...input};
       // Never accept model-provided artifact identity or approval.
-      if(input.type==="candidate"||(input.type==="planned"&&f.risk?.intent==="review")){
+      if(input.type==="planned"&&f.risk?.intent==="plan"){
+        // Best effort: planning remains useful even where a tree cannot be sealed.
+        event.artifact=await snapshot().catch(()=>null);
+      }else if(input.type==="candidate"||(input.type==="planned"&&f.risk?.intent==="review")){
         try{event.artifact=await snapshot();}
         catch(e){return describeFlow(await apply(context.sessionID,f,{type:"block",reason:"Cannot capture candidate: "+String(e).slice(0,1000)}));}
       }
@@ -246,6 +265,7 @@ export function createLifecycle(ctx,{capture,hash,inspect,now=()=>new Date().toI
     const activation=await activatePrompt(event);
     const f=await status(event.sessionID);
     if(activation==="new")event.system.push({type:"text",text:"A new owner request is active in this conversation. Classify the latest real user request, not the prior intent. Reuse relevant prior discovery and plan from cerebri_status; revise only what the owner changed. Prior plans are advisory, not inherited approval or verification."});
+    if(activation==="executing-plan")event.system.push({type:"text",text:"The owner explicitly requested execution of the unchanged, previously completed read-only plan. Its scope and exact checks are now the writable plan. Implement directly within that plan; do not reclassify, generate another plan or ask for approval again."});
     if(activation==="approved")event.system.push({type:"text",text:"The owner explicitly approved the exact pending plan in chat. Continue implementation within that plan; do not reclassify or submit a different plan."});
     if(activation==="stale-approval")event.system.push({type:"text",text:"The owner approval referred to a different plan version. Do not treat it as approval of the current plan; present the current gate."});
     // Keep always-on context compact. Full plan/evidence is available via cerebri_status.
@@ -264,11 +284,25 @@ export function createLifecycle(ctx,{capture,hash,inspect,now=()=>new Date().toI
     if(event.background?.length!==0||!leases.has(id))return;
     const s=await session(id).catch(()=>null);
     if(!s||s.parentID||s.agent!=="cerebri")return;
+    // A prior primary context already established this real user message is
+    // visible. If the last receipt arrived just before idle, wake the new
+    // request once rather than leaving it waiting for another manual prompt.
+    if(waiting.has(id)){
+      const prior=await serial(()=>load(id));
+      if(prior&&!pendingChecks(prior).length){
+        const activation=await activatePrompt({sessionID:id,messages:[{role:"user",id:waiting.get(id)}]});
+        const current=await status(id);
+        if(activation==="new"||activation==="executing-plan"||activation==="approved"){
+          await notify(id,"The previous checks have settled. Process the admitted owner request. Current workflow: "+JSON.stringify(current));
+          return;
+        }
+      }
+    }
     const next=await serial(async()=>{
       const f=await load(id);
       if(!f||!leases.has(id)||terminal(f.phase)||["approval","paused"].includes(f.phase))return null;
       if(waiting.has(id)){
-        if(pendingChecks(f).length){waiting.delete(id);leases.delete(id);admitted.delete(id);return apply(id,f,{type:"block",reason:"Host became idle with unresolved previous validation receipts; recover or start a new request."});}
+        if(pendingChecks(f).length){waiting.delete(id);admitted.delete(id);return apply(id,f,{type:"block",reason:"Host became idle with unresolved previous validation receipts; recover or start a new request."});}
         return null; // next primary context activates the promoted request; never continue the old plan
       }
       if(f.phase==="ready"){

@@ -36,7 +36,7 @@ export async function setupCerebri(ctx,skillEntries,parseModel,knowledge,depende
     else checkPermission(event,state);
   }));
   await register(ctx.session.hook("prompt",event=>lifecycle.onPrompt(event)));
-  await register(ctx.session.hook("context",async event=>{if(await lifecycle.context(event)==="new")state.reset(event.sessionID);}));
+  await register(ctx.session.hook("context",async event=>{if(["new","executing-plan"].includes(await lifecycle.context(event)))state.reset(event.sessionID);}));
   await register(ctx.session.hook("experimental.idle",event=>lifecycle.idle(event)));
   await register(ctx.tool.hook("execute.before",event=>lifecycle.before(event)));
   await register(ctx.tool.hook("execute.after",async event=>{state.record(event);await lifecycle.after(event);}));

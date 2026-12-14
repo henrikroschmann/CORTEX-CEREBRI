@@ -25,12 +25,12 @@ export function createFlow(workflowID,intentLock=null) {
   id(workflowID);
   if(![null,"change","plan","review","explain"].includes(intentLock))throw Error("Invalid intent");
   return {version:1,id:workflowID,intentLock,promptID:null,previousRequest:null,phase:"discover",risk:null,decision:null,floor:null,
-    discovery:null,plan:null,planVersion:0,approval:null,candidate:null,evidence:[],
+    discovery:null,plan:null,planVersion:0,planArtifact:null,forceApproval:false,approval:null,candidate:null,evidence:[],
     review:null,reviewChild:null,reviewLaunch:null,pendingChecks:[],validationIssue:null,remediation:[],attempts:0,
     continuations:0,idlePhase:null,idleCount:0,reason:null,lastFailure:null,verified:false,verifiedAt:null};
 }
 function invalidate(f) {
-  f.candidate=null;f.evidence=[];f.review=null;f.reviewChild=null;f.reviewLaunch=null;
+  f.candidate=null;f.planArtifact=null;f.evidence=[];f.review=null;f.reviewChild=null;f.reviewLaunch=null;
   f.pendingChecks=[];f.validationIssue=null;f.verified=false;f.verifiedAt=null;
 }
 function block(f,reason) {
@@ -53,7 +53,7 @@ function parsePlan(input,readOnly) {
   return {scope:text(input.scope,"scope"),steps:list(input.steps,"steps"),acceptance:list(input.acceptance,"acceptance"),checks};
 }
 export const approvalToken=f=>f.id+":"+f.planVersion;
-const needsApproval=f=>f.risk.consequential||!f.risk.clear||f.risk.crossBoundary;
+const needsApproval=f=>f.forceApproval||f.risk.consequential||!f.risk.clear||f.risk.crossBoundary;
 export const pendingChecks = f => f.pendingChecks ?? (f.pendingCheck ? [f.pendingCheck] : []);
 export function allChecksPassed(f) {
   return !pendingChecks(f).length&&!f.validationIssue&&!!f.candidate&&!!f.plan?.checks.length&&f.plan.checks.every(c=>f.evidence.some(e=>
@@ -71,7 +71,7 @@ export function transition(previous,event) {
       if(f.floor){
         const rank={fast:0,standard:1,deep:2};
         if(rank[d.profile]<rank[f.floor.profile]||(f.floor.readOnly&&!d.readOnly)||
-           (f.floor.approvalRequired&&!(event.risk.consequential||!event.risk.clear||event.risk.crossBoundary)))
+           (f.floor.approvalRequired&&!(f.forceApproval||event.risk.consequential||!event.risk.clear||event.risk.crossBoundary)))
           throw Error("Cannot lower risk or approval requirement within this workflow");
       }
       f.risk=clone(event.risk);f.decision=d;
@@ -86,7 +86,7 @@ export function transition(previous,event) {
       requirePhase(f,"plan");f.plan=parsePlan(event,f.decision.readOnly);f.planVersion++;
       f.approval=null;invalidate(f);
       if(f.risk.intent==="review"){f.candidate=digest(event.artifact);f.phase="challenge";return f;}
-      if(f.decision.readOnly){f.phase="ready";return f;}
+      if(f.decision.readOnly){if(f.risk.intent==="plan"&&event.artifact)f.planArtifact=digest(event.artifact);f.phase="ready";return f;}
       f.phase=needsApproval(f)?"approval":"implement";return f;
     case "approve":
       requirePhase(f,"approval");
@@ -192,6 +192,24 @@ export function transition(previous,event) {
   }
 }
 
+// Host-only handoff. Never called by a model tool. A read-only plan may be
+// executed only after explicit user consent, against the same captured tree.
+export function executeReadOnlyPlan(previous,workflowID,artifact) {
+  requirePhase(previous,"ready","completed");
+  if(previous.risk?.intent!=="plan"||!previous.decision?.readOnly||
+      !previous.plan?.checks?.length||!previous.discovery||
+      !previous.planArtifact||previous.planArtifact!==artifact||previous.id===workflowID)
+    throw Error("Read-only plan cannot be executed unchanged");
+  digest(artifact);
+  let next=createFlow(workflowID,"change");
+  next.promptID=workflowID;
+  next.previousRequest={id:previous.id,phase:previous.phase,intent:"plan",plan:previous.plan};
+  next=transition(next,{type:"route",risk:{...previous.risk,intent:"change"}});
+  next=transition(next,{type:"discovered",...previous.discovery});
+  next=transition(next,{type:"planned",...previous.plan});
+  if(next.phase==="approval")next=transition(next,{type:"approve",token:approvalToken(next)});
+  return next;
+}
 export function phasePermission(f,action,resources=[]) {
   if(!f||terminal(f.phase)||["paused","approval","ready"].includes(f.phase))return false;
   if(action==="edit")return f.phase==="implement"&&!f.decision?.readOnly;
@@ -206,7 +224,7 @@ export function phasePermission(f,action,resources=[]) {
 export function describeFlow(f) {
   if(!f)return {phase:"not-started",verified:false};
   return {id:f.id,phase:f.phase,intentLock:f.intentLock,previousRequest:f.previousRequest??null,profile:f.decision?.profile??null,routing:f.decision,scope:f.plan?.scope??null,
-    plan:f.plan,approvalToken:f.phase==="approval"?approvalToken(f):null,
+    plan:f.plan,planArtifact:f.planArtifact??null,approvalToken:f.phase==="approval"?approvalToken(f):null,
     candidate:f.candidate,checks:f.evidence,pendingChecks:pendingChecks(f),validationIssue:f.validationIssue??null,review:f.review,lastFailure:f.lastFailure,attempts:f.attempts,
     continuations:f.continuations,reason:f.reason,verified:f.verified,verifiedAt:f.verifiedAt,
     limitation:"Verified means planned foreground shell exits and applicable critic gate observed on a matching tracked/nonignored snapshot at completion; not independent test coverage, security or human release approval."};

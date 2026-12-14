@@ -149,14 +149,11 @@ test("review to plan to implementation in one conversation does not inherit lock
  assert.equal((await l.status("root")).phase,"ready");
  // Deliberately do not emit idle: the live report had an unfinished lifecycle.
  await prompt(l,{sessionID:"root",messageID:"execute",prompt:{text:"go ahead and execute plan"}});
- const fresh=await l.status("root");assert.equal(fresh.id,"execute");assert.equal(fresh.intentLock,null);assert.equal(fresh.previousRequest.intent,"plan");
+ const fresh=await l.status("root");assert.equal(fresh.id,"execute");assert.equal(fresh.intentLock,"change");assert.equal(fresh.previousRequest.intent,"plan");
  assert.equal(fresh.previousRequest.plan.scope,plan.scope);assert.equal(fresh.checks.length,0);assert.equal(fresh.verified,false);
- await l.route({...risk,consequential:true},lead);
- await l.step({type:"discovered",summary:"reuse plan",reuse:"existing mapping"},lead);await l.step(plan,lead);
- assert.equal((await l.status("root")).phase,"approval");
- await prompt(l,{sessionID:"root",messageID:"consent",prompt:{text:"go ahead and execute plan"}});
- const approved=await l.status("root");assert.equal(approved.id,"execute");assert.equal(approved.phase,"implement");
- assert.equal(await l.context(visible("consent")),null);assert.equal((await l.status("root")).phase,"implement");
+ assert.equal(fresh.phase,"implement");assert.equal(fresh.plan.scope,plan.scope);
+ assert.equal(await l.context(visible("execute")),null);assert.equal((await l.status("root")).phase,"implement");
+ await l.step({type:"candidate"},lead);await shell(l);assert.equal((await l.status("root")).phase,"challenge");
 });
 test("queued request and synthetic continuation do not replace the active workflow",async()=>{
  const x=fixture(),l=x.create();await setup(l);
@@ -205,4 +202,39 @@ test("restart does not activate historical or synthetic messages, but a new real
 test("resume arguments cannot silently change intent",async()=>{
  const x=fixture(),l=x.create();await setup(l,{...risk,intent:"plan"});
  await assert.rejects(l.control("root","resume","change"),/same request/);
+});
+
+test("changed read-only plan artifact requires a fresh plan and actual owner approval",async()=>{
+ const x=fixture(),l=x.create();await setup(l,{...risk,intent:"plan"});
+ assert.equal((await l.status("root")).planArtifact,A);
+ x.setArtifact(B);await prompt(l,{sessionID:"root",messageID:"execute",prompt:{text:"go ahead and execute plan"}});
+ const fresh=await l.status("root");assert.equal(fresh.phase,"discover");assert.equal(fresh.intentLock,"change");
+ await l.route(risk,lead);await l.step({type:"discovered",summary:"changed tree",reuse:"helper"},lead);await l.step(plan,lead);
+ assert.equal((await l.status("root")).phase,"approval");
+ await prompt(l,{sessionID:"root",messageID:"consent",prompt:{text:"go ahead"}});
+ assert.equal((await l.status("root")).phase,"implement");
+});
+test("read-only plan without concrete checks cannot be promoted",async()=>{
+ const x=fixture(),l=x.create();await prompt(l,{sessionID:"root",messageID:"p",prompt:{text:"plan"}});
+ await l.route({...risk,intent:"plan"},lead);await l.step({type:"discovered",summary:"x",reuse:"y"},lead);await l.step({...plan,checks:[]},lead);
+ await prompt(l,{sessionID:"root",messageID:"execute",prompt:{text:"execute the plan"}});
+ assert.equal((await l.status("root")).phase,"discover");
+ await l.route(risk,lead);await l.step({type:"discovered",summary:"x",reuse:"y"},lead);await l.step(plan,lead);
+ assert.equal((await l.status("root")).phase,"approval");
+});
+test("settled validation wakes a previously visible follow-up at idle",async()=>{
+ const x=fixture(),l=x.create(),events=await validationBatch(l);
+ await prompt(l,{sessionID:"root",messageID:"next",prompt:{text:"plan something else"}});
+ for(const event of events)await l.after(receipt(event));
+ await l.idle({sessionID:"root",background:[]});
+ assert.equal((await l.status("root")).id,"next");assert.equal((await l.status("root")).phase,"discover");
+ assert.equal(x.notices.length,1);await l.context(visible("next"));assert.equal((await l.status("root")).id,"next");
+});
+test("queued approval of an old read-only plan cannot execute a replacement plan",async()=>{
+ const x=fixture(),l=x.create();await setup(l,{...risk,intent:"plan"});
+ await l.onPrompt({sessionID:"root",messageID:"oldConsent",prompt:{text:"execute the plan"},delivery:"queue"});
+ await prompt(l,{sessionID:"root",messageID:"revision",prompt:{text:"revise the plan"}});
+ await l.route({...risk,intent:"plan"},lead);await l.step({type:"discovered",summary:"x",reuse:"y"},lead);await l.step({...plan,scope:"revised"},lead);
+ await l.context(visible("oldConsent"));assert.equal((await l.status("root")).phase,"ready");
+ assert.equal((await l.status("root")).id,"revision");
 });
