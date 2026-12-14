@@ -2,12 +2,13 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
-import { mkdtemp, writeFile, rm } from "node:fs/promises";
+import { mkdtemp, writeFile, rm, mkdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { prepareOperation } from "../core/operations.js";
 import { createFlow, transition } from "../core/lifecycle.js";
 import { createLifecycle } from "../plugin/lifecycle.js";
+import { inspectRepository } from "../core/evidence.js";
 
 const A="sha256:"+"a".repeat(64);
 const risk={intent:"operate",clear:true,localized:true,consequential:false,crossBoundary:false,empirical:false,needsDiagnosis:false,independentWork:false};
@@ -83,7 +84,7 @@ function host(assertPermission){
  return {lifecycle,notices,start};
 }
 test("a declined operation is not re-prompted by auto-continuation",async()=>{
- const h=host(async()=>{throw Error("declined");}),who=await h.start("root");
+ const h=host(async()=>{throw Object.assign(Error("declined"),{_tag:"Permission.DeclinedError"});}),who=await h.start("root");
  await assert.rejects(h.lifecycle.operate({action:"push"},who),/declined/);
  await h.lifecycle.idle({sessionID:"root",background:[]});
  const status=await h.lifecycle.status("root");
@@ -96,4 +97,47 @@ test("an unanswered prompt does not stall another session",async()=>{
  const first=h.lifecycle.operate({action:"push"},one);
  const other=await Promise.race([h.lifecycle.operate({action:"push"},two),new Promise(r=>setTimeout(()=>r("stalled"),500))]);
  assert.notEqual(other,"stalled");release();await first;
+});
+
+test("a rejected repeat call keeps an earlier success, an executed failure does not",()=>{
+ let f=transition(createFlow("w"),{type:"route",risk});
+ f=transition(f,{type:"discovered",summary:"s",artifact:A,operations:["commit"]});
+ const result=(ok,extra)=>f=transition(f,{type:"operationResult",action:"commit",ok,detail:"d",...extra});
+ result(true);result(false,{rejected:true});assert.equal(f.receipts[0].ok,true);
+ result(false);assert.equal(f.receipts[0].ok,false);
+});
+test("a commit names its branch and is refused if the branch changes before it runs",()=>repo(async(dir,git)=>{
+ await writeFile(join(dir,"a.txt"),"two\n");git("add",".");
+ const op=await prepareOperation(dir,{action:"commit",message:"m",paths:["a.txt"]});
+ assert.match(op.summary,/^commit on develop:/);
+ git("checkout","-qb","other");await assert.rejects(op.execute(),/Branch changed/);
+ await assert.rejects(prepareOperation(dir,{action:"branch",name:"other"}),/already exists/);
+}));
+test("an env file inside a submodule does not appear in the diff",()=>repo(async(dir,git)=>{
+ const sub=join(dir,"sub"),inner=(...a)=>execFileSync("git",["-C",sub,"-c","user.name=t","-c","user.email=t@example.invalid",...a],{stdio:"pipe"});
+ await mkdir(sub);execFileSync("git",["init","-q",sub]);await writeFile(join(sub,".env"),"K=1\n");inner("add","-f",".env");inner("commit","-qm","a");
+ git("add","sub");git("commit","-qm","s");await writeFile(join(sub,".env"),"K=SENSITIVE\n");inner("commit","-qam","b");
+ git("config","diff.submodule","diff");
+ assert.doesNotMatch((await inspectRepository(dir,{diff:"unstaged"})).diff.text,/SENSITIVE/);
+}));
+test("every push destination is shown and checked for its default branch",()=>repo(async(dir,git)=>{
+ const first=join(dir,".git","first.git"),second=join(dir,".git","second.git");
+ execFileSync("git",["init","-q","--bare","-b","main",first]);execFileSync("git",["init","-q","--bare","-b","feature/x",second]);
+ git("remote","set-url","--push","origin",first);git("remote","set-url","--add","--push","origin",second);
+ git("push","-q",second,"develop:feature/x");git("checkout","-qb","feature/x");
+ await writeFile(join(dir,"a.txt"),"two\n");git("commit","-qam","two");
+ const op=await prepareOperation(dir,{action:"push"});
+ assert.ok(op.summary.includes(first)&&op.summary.includes(second));
+ await assert.rejects(op.execute(),/default branch feature\/x/);
+}));
+test("a nested repository cannot be staged",()=>repo(async dir=>{
+ execFileSync("git",["init","-q",join(dir,"vendor")]);await writeFile(join(dir,"vendor","f"),"x\n");
+ await assert.rejects(prepareOperation(dir,{action:"stage",paths:["vendor/"]}),/not directories/);
+}));
+test("only an owner rejection is recorded as declined, and commit waits for the branch",async()=>{
+ for(const [tag,declined,wrapped] of [["Permission.DeclinedError",true],["Permission.CorrectedError",true,true],["Permission.BlockedError",false,true],["TransportError",false]]){
+  const h=host(async()=>{throw Object.assign(Error("no"),wrapped?{_tag:"Tool.Error",error:{_tag:tag}}:{_tag:tag});});const who=await h.start("s-"+tag);
+  await assert.rejects(h.lifecycle.operate({action:"push"},{...who,messageID:"m",id:"c"}));
+  assert.equal((await h.lifecycle.status(who.sessionID)).receipts[0].declined,declined,tag);
+ }
 });

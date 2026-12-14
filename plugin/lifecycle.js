@@ -167,20 +167,25 @@ export function createLifecycle(ctx,{capture,content,hash,inspect,prepare,now=()
       if(!f.requested.includes(input.action))throw Error("Operation is outside this request: "+input.action);
       return f;
     };
-    const workflow=(await current()).id;
-    const record=(ok,detail,declined=false)=>serial(async()=>{
+    const started=await current(),workflow=started.id;
+    // A declined or failed branch must not let the commit land where the owner did not intend.
+    if(input.action==="commit"&&started.requested.includes("branch")&&!started.receipts.some(r=>r.action==="branch"&&r.ok))
+      throw Error("Create the requested branch before committing, or submit block.");
+    const record=(ok,detail,flags={})=>serial(async()=>{
       const f=await load(id);
-      if(f?.id===workflow&&f.phase==="operate")await apply(id,f,{type:"operationResult",action:input.action,ok,detail,declined});
+      if(f?.id===workflow&&f.phase==="operate")await apply(id,f,{type:"operationResult",action:input.action,ok,detail,...flags});
     });
     let operation;
     try{operation=await prepare(ctx.location.directory,input);}
-    catch(e){await record(false,e.message);throw e;}
+    catch(e){await record(false,e.message,{rejected:true});throw e;}
     try{
       await ctx.permission.assert({sessionID:id,agent:context.agent,action:"cerebri_git",resources:[operation.summary],
         source:{type:"tool",messageID:context.messageID,id:context.id}});
     }catch(e){
       // Rethrown unchanged so the host can end the step.
-      await record(false,"Owner declined",true);throw e;
+      // The host wraps a rejection that carries feedback, or a configured deny, in a tool error.
+      const declined=/^Permission\.(Declined|Corrected)Error$/.test(e?.error?._tag??e?._tag);
+      await record(false,declined?"Owner declined":"Permission request failed: "+(e?._tag??e?.message),{declined});throw e;
     }
     if((await current()).id!==workflow)throw Error("The request changed while awaiting approval");
     let detail;

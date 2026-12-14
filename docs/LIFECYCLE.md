@@ -32,11 +32,11 @@ Branch, stage, commit, push and PR requests that change no file content are clas
 | --- | --- |
 | `branch` | Creates a new branch; never switches to an existing one |
 | `stage` | Named changed files only; no directories, globs or environment files (`.env.example`, `.sample` and `.template` are allowed) |
-| `commit` | `paths` must equal the staged files, checked again after approval |
-| `push` | Current branch to a configured remote; no force; refuses `main`, `master` and, checked with the remote after approval, its default branch |
+| `commit` | `paths` must equal the staged files and the branch must be the one shown, both checked again after approval; waits for a declared `branch` to succeed |
+| `push` | Current branch to a configured remote; no force; the approval lists every push URL; refuses `main`, `master` and, checked against each push URL after approval, its default branch |
 | `pr` | `gh pr create` for the current non-default branch on `origin`; the approval shows title and body; needs an installed, authenticated `gh` |
 
-Actions outside the declared list are refused. Each call goes to the native `ask` permission with the exact action, even if host configuration allows everything; a non-interactive run without `--auto` rejects it. `operated` is accepted only when the latest result of every declared action is a success and any declared push followed the last commit; otherwise the lead submits `block`. A declined operation blocks at host idle instead of being prompted again. The result is never `verified`.
+Actions outside the declared list are refused. Each call goes to the native `ask` permission with the exact action, even if host configuration allows everything; a non-interactive run without `--auto` rejects it. `operated` is accepted only when the latest result of every declared action is a success (a repeat call rejected before running does not replace an earlier success) and any declared push followed the last commit; otherwise the lead submits `block`. A declined operation blocks at host idle instead of being prompted again. The result is never `verified`.
 
 Limits: `--auto` approves without asking. The declared list is the model's reading of the request, so the approval prompt is where the owner checks it. Repository hooks and Git configuration still execute. A remote or PR action has no rollback. A content fingerprint taken at discovery exit is compared at `operated` and at delivery, so a hook that changes files blocks. A request that needs edits and publishing is two requests. This is not OS isolation, and `change` workflows still have permission-asked shell.
 

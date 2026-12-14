@@ -45,7 +45,7 @@ export async function inspectRepository(directory, { diff } = {}) {
   if (diff) {
     try {
       const text = (await git(root, [...safeConfig, "diff", "--no-ext-diff", "--no-textconv", "--no-color",
-        "--ignore-submodules=dirty", ...(diff === "staged" ? ["--cached"] : []), "--", ":(top)", ...secretPathspecs
+        "--ignore-submodules=dirty", "--submodule=short", ...(diff === "staged" ? ["--cached"] : []), "--", ":(top)", ...secretPathspecs
       ])).toString("utf8");
       result.diff = {kind:diff, available:true, text:text.slice(0,limit), truncated:text.length>limit,
         note:"Tracked changes only; untracked files and .env files are excluded."};

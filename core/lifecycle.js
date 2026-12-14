@@ -93,6 +93,8 @@ export function transition(previous,event) {
     case "operationResult":
       requirePhase(f,"operate");
       if(!f.requested.includes(event.action))throw Error("Operation is outside this request: "+event.action);
+      // A call rejected before anything ran does not undo an earlier success.
+      if(event.rejected===true&&f.receipts.some(r=>r.action===event.action&&r.ok))return f;
       // Latest outcome per action, in the order they happened.
       f.receipts=f.receipts.filter(r=>r.action!==event.action).concat({action:event.action,ok:event.ok===true,
         declined:event.declined===true,detail:String(event.detail).slice(0,500)});

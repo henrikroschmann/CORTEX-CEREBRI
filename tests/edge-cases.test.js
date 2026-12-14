@@ -49,7 +49,8 @@ test("git operations refuse flags, stray paths, secrets, unexpected staging and 
   await assert.rejects(prepareOperation(dir,{action:"push"}),/default branch/);
   await assert.rejects(prepareOperation(dir,{action:"branch",name:"--orphan"}),/Invalid branch name/);
   await assert.rejects(prepareOperation(dir,{action:"branch",name:"bad..name"}),/check-ref-format/);
-  for(const paths of [["."],["*"],["../x"],[":/"],["missing"]])await assert.rejects(prepareOperation(dir,{action:"stage",paths}),/Not a changed file/);
+  for(const paths of [["."],["*"],["../x"],["missing"]])await assert.rejects(prepareOperation(dir,{action:"stage",paths}),/Not a changed file/);
+  await assert.rejects(prepareOperation(dir,{action:"stage",paths:[":/"]}),/not directories/);
   await assert.rejects(prepareOperation(dir,{action:"stage",paths:["prod.env"]}),/environment file/);
   await assert.rejects(prepareOperation(dir,{action:"push",force:true}),/does not apply/);
   await operate(dir,{action:"branch",name:"feature/x"});

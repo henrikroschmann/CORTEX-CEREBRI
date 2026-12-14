@@ -12,7 +12,7 @@ const redirects = ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR
 async function exec(root, file, args) {
   const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !redirects.includes(k)));
   try {
-    const { stdout, stderr } = await run(file, args, { cwd: root, timeout: 120000, maxBuffer: 4 * 1024 * 1024,
+    const { stdout, stderr } = await run(file, args, { cwd: root, timeout: 15 * 60000, maxBuffer: 32 * 1024 * 1024,
       env: { ...env, GIT_TERMINAL_PROMPT: "0", GH_PROMPT_DISABLED: "1" } });
     return { stdout, stderr };
   } catch (e) {
@@ -33,6 +33,8 @@ function line(value, label, max) {
 function files(value) {
   if (!Array.isArray(value) || !value.length || value.length > 200) throw Error("paths must list 1-200 files");
   const list = value.map(p => line(p, "path", 1000));
+  // git status reports a nested repository as a directory; adding it records a gitlink.
+  if (list.some(p => p.endsWith("/"))) throw Error("paths must name files, not directories");
   const secret = list.find(p => secretFile.test(p) && !templateFile.test(p));
   if (secret) throw Error("Refusing to publish an environment file: " + secret);
   return [...new Set(list)];
@@ -53,10 +55,16 @@ async function publishable(root, remote) {
 
 // The local origin/HEAD is often unset, so ask the remote. Runs after approval
 // because reaching a remote can execute configured transport commands.
-async function assertNotRemoteDefault(root, remote, branch) {
-  const head = /^ref: refs\/heads\/(\S+)\tHEAD$/m.exec(await git(root, "ls-remote", "--symref", remote, "HEAD"));
-  if (head?.[1] === branch) throw Error("Refusing to publish the remote's default branch " + branch);
+async function assertNotRemoteDefault(root, urls, branch) {
+  for (const url of urls) {
+    const head = /^ref: refs\/heads\/(\S+)\tHEAD$/m.exec(await git(root, "ls-remote", "--symref", url, "HEAD"));
+    if (head?.[1] === branch) throw Error("Refusing to publish the remote's default branch " + branch);
+  }
 }
+// Every destination a push writes to, which need not be where the remote fetches from.
+const pushUrls = async (root, remote) =>
+  (await git(root, "remote", "get-url", "--push", "--all", remote)).split("\n").filter(Boolean);
+const shown = urls => urls.map(u => u.replace(/\/\/[^/@]*@/, "//")).join(", ");
 
 // Validates input and returns the exact action shown to the owner for approval.
 export async function prepareOperation(root, input) {
@@ -69,6 +77,8 @@ export async function prepareOperation(root, input) {
       only("name");
       const name = line(input.name, "branch name", 200);
       await git(root, "check-ref-format", "--branch", name);
+      if (await git(root, "rev-parse", "--verify", "--quiet", "refs/heads/" + name).catch(() => ""))
+        throw Error("Branch already exists: " + name);
       // Creation only: switching to an existing branch can rewrite files.
       return { summary: "create branch " + name, execute: async () => { await git(root, "switch", "-c", name); return "on " + name; } };
     }
@@ -96,23 +106,35 @@ export async function prepareOperation(root, input) {
           throw Error("Staged files differ from paths. Staged: " + (actual.join(", ") || "none"));
       };
       await verify();
-      return { summary: "commit " + expected.join(" ") + ": " + message, execute: async () => {
+      const current = () => branchName(root).catch(() => "detached HEAD"), branch = await current();
+      const tip = async () => (await git(root, "rev-parse", "--verify", "--quiet", "HEAD").catch(() => "")).trim();
+      return { summary: "commit on " + branch + ": " + expected.join(" ") + ": " + message, execute: async () => {
         await verify();
-        await git(root, "commit", "-m", message);
-        return "commit " + (await git(root, "rev-parse", "--short", "HEAD")).trim();
+        if (await current() !== branch) throw Error("Branch changed while awaiting approval");
+        const before = await tip();
+        // A killed or noisy hook can fail the call after the commit exists.
+        try { await git(root, "commit", "-m", message); }
+        catch (e) { if (await tip() === before) throw e; }
+        return "commit " + (await tip()).slice(0, 8) + " on " + branch;
       } };
     }
     case "push": {
       only("remote");
       const remote = input.remote === undefined ? "origin" : line(input.remote, "remote", 100);
       if (!(await git(root, "remote")).split("\n").includes(remote)) throw Error("Unknown remote: " + remote);
-      const branch = await publishable(root, remote), url = (await git(root, "remote", "get-url", "--push", remote)).trim();
+      const branch = await publishable(root, remote), urls = await pushUrls(root, remote);
       const ref = "refs/heads/" + branch;
       // Explicit refspec and no force flag: a non-fast-forward is rejected.
-      return { summary: "push " + branch + " to " + remote + " (" + url.replace(/\/\/[^/@]*@/, "//") + ")", execute: async () => {
+      return { summary: "push " + branch + " to " + remote + " (" + shown(urls) + ")", execute: async () => {
         if (await branchName(root) !== branch) throw Error("Branch changed while awaiting approval");
-        await assertNotRemoteDefault(root, remote, branch);
-        await git(root, "push", "--set-upstream", remote, ref + ":" + ref);
+        await assertNotRemoteDefault(root, urls, branch);
+        try { await git(root, "push", "--set-upstream", remote, ref + ":" + ref); }
+        catch (e) {
+          // Report success only if every destination already holds this commit.
+          const sha = (await git(root, "rev-parse", ref)).trim();
+          for (const url of urls)
+            if (!(await git(root, "ls-remote", url, ref).catch(() => "")).startsWith(sha)) throw e;
+        }
         return "pushed " + branch;
       } };
     }
@@ -123,7 +145,7 @@ export async function prepareOperation(root, input) {
       if (typeof body !== "string" || body.length > 20000 || body.includes("\0")) throw Error("Invalid body");
       const branch = await publishable(root, "origin");
       return { summary: "open pull request " + branch + " -> " + base + ": " + title + "\n\n" + body, execute: async () => {
-        await assertNotRemoteDefault(root, "origin", branch);
+        await assertNotRemoteDefault(root, await pushUrls(root, "origin"), branch);
         return (await exec(root, "gh", ["pr", "create", "--head", branch, "--base", base, "--title", title, "--body", body])).stdout.trim().slice(0, 500);
       } };
     }
