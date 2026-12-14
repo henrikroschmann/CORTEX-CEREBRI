@@ -1,6 +1,6 @@
 # Operation Lifecycle — alpha.3
 
-Lifecycle contract updated for alpha.3.6. Experimental native integration candidate. Not host-qualified. M1.3 baseline blockers remain. One active workflow per real user request within a root Cerebri session; the plugin owns transitions, OpenCode owns execution. No external scheduler, new model client or new agent roles.
+Lifecycle contract updated for alpha.3.7. Experimental native integration candidate. Not host-qualified. M1.3 baseline blockers remain. One active workflow per real user request within a root Cerebri session; the plugin owns transitions, OpenCode owns execution. No external scheduler, new model client or new agent roles.
 
 ## Start and operate
 
@@ -38,7 +38,7 @@ Branch, stage, commit, push and PR requests that change no file content are clas
 
 Actions outside the declared list are refused. Each call goes to the native `ask` permission with the exact action, even if host configuration allows everything; a non-interactive run without `--auto` rejects it. `operated` is accepted only when the latest result of every declared action is a success (a repeat call rejected before running does not replace an earlier success) and any declared push followed the last commit; otherwise the lead submits `block`. A declined operation blocks at host idle instead of being prompted again. The result is never `verified`.
 
-Limits: `--auto` approves without asking. The declared list is the model's reading of the request, so the approval prompt is where the owner checks it. Repository hooks and Git configuration still execute. A remote or PR action has no rollback. A content fingerprint taken at discovery exit is compared at `operated` and at delivery, so a hook that changes files blocks. A request that needs edits and publishing is two requests. This is not OS isolation, and `change` workflows still have permission-asked shell.
+Limits: `--auto` approves without asking. The declared list is the model's reading of the request, so the approval prompt is where the owner checks it. Repository hooks and Git configuration still execute. A remote or PR action has no rollback. A content fingerprint taken at discovery exit is compared at `operated` and at delivery, so a hook that changes files blocks. A request that needs edits and publishing is two requests; branch and commits belong to the first. This is not OS isolation, and `change` workflows still have permission-asked shell.
 
 ## Tool arguments
 
@@ -49,6 +49,12 @@ Boolean parameters accept `true`/`false` as booleans or as strings in any case, 
 Artifact fingerprint hashes Git HEAD, index, mode and bytes for tracked + nonignored untracked regular files, deletion markers and path list. No shell is invoked by capture; Git plumbing uses execFile. Requires existing HEAD, Git root, UTF-8 paths, no symlinks/submodules/nonregular files, <=20k files and <=256 MiB content. Ignored files, external dependencies, running services, environment and transient mutations restored between snapshots are not covered. No atomic snapshot or security boundary; run on an isolated worktree with one writer. Full rehash can be expensive.
 
 Native shell exit 0 only attests an observed command exited 0; it does not prove meaningful test discovery or comprehensive acceptance. The plan is agent-authored and exact commands recorded; check adequacy and scope semantics remain judgment/owner responsibilities. Output digest hashes returned output (possibly truncated), not the full external log. Reviewer identity comes from host child identity and registered launch, not model text. If child submits before parent launch receipt, it is rejected; real host ordering must be qualified. The lead supplies requirements and actual diff to the critic; this version does not independently supply a trusted diff through a separate tool. Review is an independent model judgment, not human signoff. A completed verdict is historical at verifiedAt and the recorded fingerprint, not perpetual approval of later changes.
+
+## Approval, continuing and ways out
+
+At the approval gate the plan is written out (scope, steps, acceptance, checks). `approve`, `approve plan`, `go ahead` or `execute plan` approves it. A bare `continue`, `yes`, `ok`, `proceed` or `retry` keeps the current request and never approves; on a blocked request it recovers it like `/cerebri-resume`. After a restart, approval is asked for once more. A finished `/cerebri-plan` request is implemented by sending `execute plan`, `implement the plan`, `continue with implementation`, `approve` or `go ahead` as a normal message. Completion notices do not resume the model. Any other message starts a new request. `/cerebri-cancel` drops the request; the `build` agent is not gated by Cerebri.
+
+A change request may create its branch and commits with `cerebri_git` during `implement`, each confirmed by the owner. These commits precede validation. Push and PR remain a separate request.
 
 ## Context delivery
 

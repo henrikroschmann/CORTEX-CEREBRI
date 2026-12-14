@@ -272,7 +272,7 @@ test("operations are confirmed, scoped, observed and never use shell",async()=>{
  x.ctx.permission={assert:async request=>{asked.push(request);if(reject)throw Error("rejected");}};
  const l=x.create();await prompt(l,{sessionID:"root",messageID:"ops",prompt:{text:"commit and push"}});
  await l.route({...risk,intent:"operate"},lead);
- await assert.rejects(l.operate({action:"commit"},lead),/require the operate phase/);
+ await assert.rejects(l.operate({action:"commit"},lead),/not available in phase/);
  await l.step({type:"discovered",summary:"branch",operations:["commit","push"]},lead);
  const shellEvent={agent:"cerebri",sessionID:"root",action:"shell",resources:["git push"],effect:"allow"};
  await l.permission(shellEvent);assert.equal(shellEvent.effect,"deny");

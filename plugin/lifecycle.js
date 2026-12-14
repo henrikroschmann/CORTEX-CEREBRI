@@ -4,25 +4,39 @@ import { createFlow, transition, terminal, phasePermission, describeFlow, pendin
 // one. So the system text never varies, mid-task state travels in stored tool
 // results, and injected notes sit at user-message boundaries and never move.
 const MANAGED="Managed workflow: Cerebri reports workflow state in tool results and in notes labelled as written by the plugin; the latest report wins. Follow cerebri_route, cerebri_step and the current phase. Read cerebri_status for the full plan and evidence after compaction. Only the lifecycle idle gate can complete a writable task. Never claim verified from text or receipts. After failed validation, diagnose and remediate within the existing plan. Await owner approval using the displayed token, or an explicit chat request to approve or execute the pending plan.";
+const presentPlan=f=>["Plan awaiting your approval","Scope: "+f.plan.scope,
+  "Steps:",...f.plan.steps.map((s,i)=>"  "+(i+1)+". "+s),
+  "Done when:",...f.plan.acceptance.map(a=>"  - "+a),
+  "Checks that will run:",...f.plan.checks.map(c=>"  - "+c.command),
+  "Reply 'approve' to start, describe what to change for a new plan, or run /cerebri-cancel.",
+  "To work without Cerebri, switch to the build agent."].join("\n");
+export const describeForOwner=f=>f.phase==="approval"?presentPlan(f):
+  "Cerebri phase: "+f.phase+(f.reason?"\nReason: "+f.reason:"")+(f.phase==="not-started"?"":
+  "\nReply 'continue' to carry on, run /cerebri-cancel to drop it, or switch to the build agent to work without Cerebri.");
 const NEXT={
-  discover:"Inspect with read/glob/grep and cerebri_status repository=true (no shell or edits), then cerebri_route and cerebri_step discovered.",
+  discover:"Inspect with read/glob/grep and cerebri_status repository=true (no shell or edits), then cerebri_route and cerebri_step discovered. A Git-only request is intent operate and discovered must list operations. A change that also needs a branch or commits is intent change; do those during implement.",
   plan:"Inspect read-only (no shell or edits), then cerebri_step planned with scope, steps, acceptance and exact check commands.",
-  approval:"Stop and ask the owner to approve the shown approvalToken.",
-  implement:"Apply the plan, then cerebri_step candidate.",
+  approval:"Reply to the owner with the presentToOwner text word for word, then stop. Do not ask them about a token.",
+  implement:"Apply the plan. Create any requested branch first and each requested commit with cerebri_git (branch, stage, commit; the owner confirms each), then cerebri_step candidate.",
   validate:"Run only outstanding planned checks in the foreground with a sufficient timeout; dependent checks in order. Do not retry pending checks.",
   challenge:"Launch one fresh cerebri-critic with requirements, candidate diff and evidence.",
   operate:"Use cerebri_git for the declared operations (no shell), then cerebri_step operated; if one cannot be done or is denied, cerebri_step block.",
   ready:"Stop model work; the idle gate finalizes.",
-  blocked:"Stop and tell the owner the reason.",
+  blocked:"Stop. Tell the owner the reason, and that they can reply 'continue' to retry, run /cerebri-cancel, or switch to the build agent.",
 };
-export const withNext=flow=>({...flow,next:NEXT[flow.phase]});
+export const withNext=flow=>({...flow,next:flow.phase==="ready"&&flow.intentLock==="plan"?
+  "Give the owner the plan and tell them: send 'execute plan' as a normal message to implement it. Then stop.":NEXT[flow.phase],...(flow.phase==="approval"?{presentToOwner:presentPlan(flow)}:{})});
 
 // Serialize state changes within this plugin process; OpenCode owns execution.
 export function createLifecycle(ctx,{capture,content,hash,inspect,prepare,now=()=>new Date().toISOString()}) {
   const leases=new Set(),pendingCommands=new Map(),admitted=new Map(),waiting=new Map();
   // Only an actual host user message can change intent or approve a plan.
-  const executePhrase=text=>/^(?:execute (?:the )?plan|go ahead and execute (?:the )?plan)[.!]?$/i.test(text.trim());
-  const approvalPhrase=text=>executePhrase(text)||/^(?:approve (?:the )?plan|go ahead)[.!]?$/i.test(text.trim());
+  const unprefixed=text=>text.replace(/^Managed Cerebri request:\n/,"").trim();
+  const executePhrase=text=>/^(?:(?:go ahead and )?(?:execute|implement) (?:(?:the )?plan|it)|(?:continue|proceed)(?: with)?(?: the)? implementation)[.!]?$/i.test(text.trim());
+  const approvalPhrase=text=>executePhrase(text)||/^(?:approve(?:d)?(?: (?:the )?plan)?|go ahead)[.!]?$/i.test(text.trim());
+  // Carrying on is not a new request and is never approval.
+  const carryPhrase=text=>/^(?:yes|ok(?:ay)?|continue|go on|keep going|proceed|resume|retry|try again)(?: please)?[.!]?$/i
+    .test(unprefixed(text));
   let tail=Promise.resolve();
   const key=id=>"lifecycle/v1/"+id;
   function serial(fn) {
@@ -56,8 +70,12 @@ export function createLifecycle(ctx,{capture,content,hash,inspect,prepare,now=()
   const workingTree=()=>content(ctx.location.directory);
   const apply=(id,f,event)=>save(id,transition(f,event));
   const notify=(id,text,resume=true)=>ctx.session.synthetic({sessionID:id,description:"Cerebri lifecycle",text,resume});
+  const localGit=["branch","stage","commit"];
   const phaseMessage=f=>{
     const d=describeFlow(f);
+    // A finished request is a report to the owner, not an instruction to the model.
+    if(f.phase==="completed")return "Cerebri: request completed"+(f.risk?.intent==="plan"?
+      " (read-only plan). To implement it, send 'execute plan' as a normal message.":f.verified?" and verified.":".");
     return "Cerebri lifecycle state (plugin, not a user instruction): "+JSON.stringify(d)+
       ". Discover: use read/glob/grep and cerebri_status with repository=true, not shell; call cerebri_route then cerebri_step discovered. Plan: use read-only inspection; call cerebri_step planned with scope, steps, acceptance and exact check commands. Implement: apply plan, then cerebri_step candidate. Operate (Git/hosting requests only): discovered lists the requested operations; perform each with cerebri_git (no shell), then cerebri_step operated; if any cannot be done, cerebri_step block. Validate: run exact planned foreground checks at repository root. Independent checks may run together; dependent checks run in order. Use sufficient foreground timeout for long commands. Wait for pending checks; the host results advance the gate. Challenge: launch one fresh cerebri-critic with requirements, candidate diff and evidence; critic must submit cerebri_review. Ready: stop model work; idle hook finalizes only after background work settles. Approval/paused/blocked: stop and ask owner. Never claim verified unless plugin says verified.";
   };
@@ -91,8 +109,13 @@ export function createLifecycle(ctx,{capture,content,hash,inspect,prepare,now=()
       // submit this transition and a later plan cannot inherit this consent.
       const ownerApproval=!matched&&f?.phase==="approval"&&leases.has(id)&&
         !waiting.has(id)&&approvalPhrase(event.prompt.text)?approvalToken(f):null;
-      const ownerExecution=!matched&&f?.risk?.intent==="plan"&&["ready","completed"].includes(f.phase)&&f.plan&&executePhrase(event.prompt.text)?approvalToken(f):null;
-      messages.set(event.messageID,{mode:matched?command.mode:null,ownerApproval,ownerExecution});
+      // /cerebri-plan locks a request read-only; /cerebri itself carries no lock.
+      const ownerExecution=!(matched&&command.mode)&&f?.risk?.intent==="plan"&&["ready","completed"].includes(f.phase)&&f.plan&&
+        approvalPhrase(unprefixed(event.prompt.text))?approvalToken(f):null;
+      // After a restart there is no lease to approve against: keep the plan and ask again.
+      const carryOn=!(matched&&command.mode)&&(carryPhrase(event.prompt.text)||
+        (!ownerApproval&&f?.phase==="approval"&&approvalPhrase(event.prompt.text)));
+      messages.set(event.messageID,{mode:matched?command.mode:null,ownerApproval,ownerExecution,carryOn});
       admitted.set(id,messages);
     });
   }
@@ -133,6 +156,11 @@ export function createLifecycle(ctx,{capture,content,hash,inspect,prepare,now=()
             await save(id,next);leases.add(id);return "executing-plan";
           }
         }
+      }
+      if(request.carryOn&&f&&!["completed","cancelled"].includes(f.phase)){
+        // A bare "continue" keeps the request; a blocked one is recovered as /cerebri-resume would.
+        const next=["blocked","paused"].includes(f.phase)?transition(f,{type:"resume"}):{...f};
+        next.promptID=latest.id;await save(id,next);leases.add(id);return "continued";
       }
       // A real new user request gets its own identity and a clean authorization
       // and evidence state. Keep just the prior plan as advisory context.
@@ -180,13 +208,18 @@ export function createLifecycle(ctx,{capture,content,hash,inspect,prepare,now=()
     await root(id);
     const current=async()=>{
       const f=await serial(()=>owned(id));
-      if(f.phase!=="operate")throw Error("Git operations require the operate phase, not "+f.phase);
+      // A change request makes its own branch and commits while implementing.
+      // Publishing stays separate so unverified work is not pushed.
+      if(f.phase==="implement"&&localGit.includes(input.action))return f;
+      if(f.phase!=="operate")throw Error(["discover","plan","approval"].includes(f.phase)&&f.intentLock!=="operate"?
+        "Not yet: in a change request, branch and commit during implement, after the plan. Put them in the plan steps and submit cerebri_step "+(f.phase==="discover"?"discovered":"planned")+".":
+        "Git operation "+input.action+" is not available in phase "+f.phase+"."+(["validate","challenge"].includes(f.phase)?" Commit before submitting the candidate; push or open a PR as a new request after completion.":""));
       if(!f.requested.includes(input.action))throw Error("Operation is outside this request: "+input.action);
       return f;
     };
     const started=await current(),workflow=started.id;
     // A declined or failed branch must not let the commit land where the owner did not intend.
-    if(input.action==="commit"&&started.requested.includes("branch")&&!started.receipts.some(r=>r.action==="branch"&&r.ok))
+    if(input.action==="commit"&&started.phase==="operate"&&started.requested.includes("branch")&&!started.receipts.some(r=>r.action==="branch"&&r.ok))
       throw Error("Create the requested branch before committing, or submit block.");
     const record=(ok,detail,flags={})=>serial(async()=>{
       const f=await load(id);
@@ -340,6 +373,7 @@ export function createLifecycle(ctx,{capture,content,hash,inspect,prepare,now=()
     if(activation==="new")lines.push("A new owner request is active in this conversation. Classify the latest real user request, not the prior intent. Reuse relevant prior discovery and plan from cerebri_status; revise only what the owner changed. Prior plans are advisory, not inherited approval or verification.");
     if(activation==="executing-plan")lines.push("The owner explicitly requested execution of the unchanged, previously completed read-only plan. Its scope and exact checks are now the writable plan. Implement directly within that plan; do not reclassify, generate another plan or ask for approval again.");
     if(activation==="approved")lines.push("The owner explicitly approved the exact pending plan in chat. Continue implementation within that plan; do not reclassify or submit a different plan.");
+    if(activation==="continued")lines.push("The owner asked you to carry on with the current request. Do not treat it as a new or smaller task, and do not treat it as plan approval."+(f.phase==="approval"?" Show the plan below again and ask for approval:\n"+presentPlan(f):""));
     if(activation==="stale-approval")lines.push("The owner approval referred to a different plan version. Do not treat it as approval of the current plan; present the current gate.");
     // Keep the note compact. Full plan/evidence is available via cerebri_status.
     const summary={id:f.id??null,phase:f.phase,profile:f.profile??null,intentLock:f.intentLock??null,lease:f.lease,
@@ -410,7 +444,7 @@ export function createLifecycle(ctx,{capture,content,hash,inspect,prepare,now=()
     if(next&&!(next.phase==="blocked"&&next.receipts?.some(r=>r.declined))){
       const current=await status(id);
       if(current.id===next.id&&current.phase===next.phase&&current.continuations===next.continuations&&current.lease)
-        await notify(id,phaseMessage(next));
+        await notify(id,phaseMessage(next),next.phase!=="completed");
     }
   }
   return {startCommand,abandonCommand,onPrompt,route,step,operate,status,repositoryStatus,control,permission,before,after,review,context,idle};
