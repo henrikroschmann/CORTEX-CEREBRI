@@ -35,8 +35,8 @@ export async function setupCerebri(ctx,skillEntries,parseModel,knowledge,depende
     if(event.agent==="cerebri"&&["edit","shell","subagent"].includes(event.action))await lifecycle.permission(event);
     else checkPermission(event,state);
   }));
-  await register(ctx.session.hook("prompt",async event=>{if(await lifecycle.onPrompt(event)==="new")state.reset(event.sessionID);}));
-  await register(ctx.session.hook("context",event=>lifecycle.context(event)));
+  await register(ctx.session.hook("prompt",event=>lifecycle.onPrompt(event)));
+  await register(ctx.session.hook("context",async event=>{if(["new","executing-plan"].includes(await lifecycle.context(event)))state.reset(event.sessionID);}));
   await register(ctx.session.hook("experimental.idle",event=>lifecycle.idle(event)));
   await register(ctx.tool.hook("execute.before",event=>lifecycle.before(event)));
   await register(ctx.tool.hook("execute.after",async event=>{state.record(event);await lifecycle.after(event);}));
@@ -50,8 +50,10 @@ export async function setupCerebri(ctx,skillEntries,parseModel,knowledge,depende
    for(const [name,description,mode] of commands)editor.add({name,description,execute:async({sessionID,prompt,delivery})=>{
      await ctx.session.switchAgent({sessionID,agent:"cerebri"});
      const text=(name==="cerebri-perf"?"Classify empirical=true; measure before optimizing.\n":"")+"Managed Cerebri request:\n"+prompt.text;
-     await lifecycle.startCommand(sessionID,dependencies.newID(),mode,text);
-     await ctx.session.prompt({...prompt,sessionID,delivery,text});
+     const workflowID=dependencies.newID();
+     await lifecycle.startCommand(sessionID,workflowID,mode,text);
+     try{await ctx.session.prompt({...prompt,sessionID,delivery,text});}
+     catch(e){await lifecycle.abandonCommand(sessionID,workflowID);throw e;}
    }});
    for(const [name,description,action] of [["cerebri-approve","Approve exact current plan token","approve"],["cerebri-resume","Recover/replan existing workflow","resume"],["cerebri-cancel","Cancel managed workflow","cancel"]])
      editor.add({name,description,execute:async({sessionID,prompt})=>{await lifecycle.control(sessionID,action,prompt.text.trim());}});

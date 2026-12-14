@@ -29,7 +29,7 @@ function host(directory) {
     session:{hook,get:async({sessionID})=>({id:sessionID,agent:sessionID==="root"?selected:sessionAgents.get(sessionID),
       ...(sessionID==="root"?{}:{parentID:"root"}),location:{directory}}),
       switchAgent:async({agent})=>{selected=agent;},
-      prompt:async({sessionID,text,delivery})=>hooks.get("prompt")({sessionID,messageID:"msg1",prompt:{text},delivery}),
+      prompt:async({sessionID,text,delivery})=>{await hooks.get("prompt")({sessionID,messageID:"msg1",prompt:{text},delivery});await hooks.get("context")({sessionID,agent:selected,messages:[{role:"user",id:"msg1"}],system:[]});},
       synthetic:async x=>notices.push(x),interrupt:async()=>{}},
     command:{transform:transform({add:c=>commands.set(c.name,c)})}
   };
@@ -74,12 +74,18 @@ test("installed plugin: discovery, plan, real failed check, correction, critic r
     const menu=await h.tools.get("cerebri_knowledge").execute({topic:"design"},lead);
     assert.match(menu.content,/design\/module-depth/);
     assert.match(menu.content,/design\/competing-designs/);
-    await call("cerebri_route",risk);
+    await call("cerebri_route",{...risk,intent:"plan"});
     const knowledge=await h.tools.get("cerebri_knowledge").execute({topic:"design/module-depth"},lead);
     assert.match(knowledge.content,/deletion test/i);
     await step("discovered",{summary:"Read the fixture",reuse:"Use existing file and check"});
     await step("planned",{scope:"Correct fixture value",steps:["Edit value.txt"],acceptance:["Check exits zero"],checks:[{id:"fixture",command},{id:"lint",command:"node --check check.mjs"},{id:"build",command:"node --check build.mjs"}]});
+    assert.equal((await status()).phase,"ready");
+    assert.equal(await permitted("edit",["value.txt"]),"deny");
+    await h.hooks.get("prompt")({sessionID:"root",messageID:"execute-plan",prompt:{text:"go ahead and execute plan"},delivery:"steer"});
+    assert.equal((await status()).phase,"ready");
+    await h.hooks.get("context")({sessionID:"root",agent:"cerebri",messages:[{role:"user",id:"msg1"},{role:"user",id:"execute-plan"}],system:[]});
     assert.equal((await status()).phase,"implement");
+    assert.equal((await status()).previousRequest.intent,"plan");
     assert.equal(await permitted("edit",["value.txt"]),"allow");
 
     let count=0;

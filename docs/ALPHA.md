@@ -1,6 +1,6 @@
-# Cerebri 0.1.0-alpha.3.4 — managed lifecycle candidate
+# Cerebri 0.1.0-alpha.3.5 — managed lifecycle candidate
 
-Experimental candidate; native-host qualification remains pending. Alpha.3.4 fixes concurrent validation admission and result tracking; alpha.3.3 improved discovery. Owner authorized the candidate implementation while M1.3 remains blocked. No engineering superiority or production safety claim.
+Experimental candidate; native-host qualification remains pending. Alpha.3.5 fixes user-request handoff and execution of unchanged plans; earlier revisions fixed concurrent validation and discovery. Owner authorized the candidate implementation while M1.3 remains blocked. No engineering superiority or production safety claim.
 
 ## Install a published package
 
@@ -30,3 +30,5 @@ Optional options.models maps exact role IDs (cerebri, cerebri-architect, cerebri
 Read [Operation Lifecycle](LIFECYCLE.md) for precise behavior, command usage, limitations and native host tests. Earlier alpha.1 and alpha.2 verification records are historical. The [historical verification record](LIFECYCLE-VERIFICATION.md) documents component checks. [CI](CI.md) records the successful alpha.3 full Node suite and packed orchestration smoke; alpha.3.1 requires its own CI result. Neither verifies live model or host execution.
 
 No upstream package installed or skill file copied wholesale. Selected MIT notices retained in THIRD_PARTY_NOTICES.md; full distribution audit and license selection pending. Package uses scoped GitHub registry metadata and UNLICENSED pending license selection. Publication is an explicit release action. M1.3 baseline remains blocked.
+
+Ordinary conversational follow-ups now create a new request at the primary context boundary. See [conversational handoff](LIFECYCLE.md#conversational-handoff-alpha35). The exact native host behavior is still a qualification gate.
