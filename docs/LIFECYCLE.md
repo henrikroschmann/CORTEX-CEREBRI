@@ -50,6 +50,16 @@ Artifact fingerprint hashes Git HEAD, index, mode and bytes for tracked + nonign
 
 Native shell exit 0 only attests an observed command exited 0; it does not prove meaningful test discovery or comprehensive acceptance. The plan is agent-authored and exact commands recorded; check adequacy and scope semantics remain judgment/owner responsibilities. Output digest hashes returned output (possibly truncated), not the full external log. Reviewer identity comes from host child identity and registered launch, not model text. If child submits before parent launch receipt, it is rejected; real host ordering must be qualified. The lead supplies requirements and actual diff to the critic; this version does not independently supply a trusted diff through a separate tool. Review is an independent model judgment, not human signoff. A completed verdict is historical at verifiedAt and the recorded fingerprint, not perpetual approval of later changes.
 
+## Context delivery
+
+Model servers reuse a cached prompt only while each request extends the previous one, and some cannot reuse a partial prefix at all. Therefore:
+
+- The system prompt addition is one constant text.
+- Mid-task state travels in stored tool results: `cerebri_route` and `cerebri_step` return the state with a `next` hint, and a finished planned check appends the new phase to its own result.
+- A plugin-labelled note is injected only for a new request, when no note survives (start, restart, compaction), or when state changed and the last message is a user message. Each note is re-inserted at the same position on every later request; notes are held in memory and are not stored in the session.
+
+Do not move changing state into the system prompt or append it to each request. Both were measured to discard the whole cache.
+
 ## Persistence and authorization limits
 
 Plugin storage keys lifecycle/v1/<sessionID>, serialized within one process. Lease and pending message admission are process-local: after restart no managed writes from replayed history or synthetic messages. Recover with /cerebri-resume or submit a genuine new request. An already queued but unpromoted message may need resubmission after restart. No distributed compare-and-swap, automatic cross-process recovery, atomic filesystem lock or automatic child cancellation guarantee. User control commands assume trusted host command invocation; malicious processes, other agents/plugins and shell authority can bypass policy outside the managed flow. Native permission before/after timing, cancellation race, synthetic admission, read-only command boundary, structured shell results and actual storage must be exercised on the pinned host. Scope is recorded, not a path-level OS allowlist. Classification of ordinary prompts and adequacy of the plan remain model judgment. No model-granted approval, release, push or deployment automation. The experimental idle hook is present in pinned SDK source but host behavior untested. Do not use on sensitive repositories until real host and sandbox qualification.
