@@ -1,6 +1,6 @@
 # Operation Lifecycle — alpha.3
 
-Lifecycle contract updated for alpha.3.5. Experimental native integration candidate. Not host-qualified. M1.3 baseline blockers remain. One active workflow per real user request within a root Cerebri session; the plugin owns transitions, OpenCode owns execution. No external scheduler, new model client or new agent roles.
+Lifecycle contract updated for alpha.3.6. Experimental native integration candidate. Not host-qualified. M1.3 baseline blockers remain. One active workflow per real user request within a root Cerebri session; the plugin owns transitions, OpenCode owns execution. No external scheduler, new model client or new agent roles.
 
 ## Start and operate
 
@@ -49,6 +49,16 @@ Boolean parameters accept `true`/`false` as booleans or as strings in any case, 
 Artifact fingerprint hashes Git HEAD, index, mode and bytes for tracked + nonignored untracked regular files, deletion markers and path list. No shell is invoked by capture; Git plumbing uses execFile. Requires existing HEAD, Git root, UTF-8 paths, no symlinks/submodules/nonregular files, <=20k files and <=256 MiB content. Ignored files, external dependencies, running services, environment and transient mutations restored between snapshots are not covered. No atomic snapshot or security boundary; run on an isolated worktree with one writer. Full rehash can be expensive.
 
 Native shell exit 0 only attests an observed command exited 0; it does not prove meaningful test discovery or comprehensive acceptance. The plan is agent-authored and exact commands recorded; check adequacy and scope semantics remain judgment/owner responsibilities. Output digest hashes returned output (possibly truncated), not the full external log. Reviewer identity comes from host child identity and registered launch, not model text. If child submits before parent launch receipt, it is rejected; real host ordering must be qualified. The lead supplies requirements and actual diff to the critic; this version does not independently supply a trusted diff through a separate tool. Review is an independent model judgment, not human signoff. A completed verdict is historical at verifiedAt and the recorded fingerprint, not perpetual approval of later changes.
+
+## Context delivery
+
+Model servers reuse a cached prompt only while each request extends the previous one, and some cannot reuse a partial prefix at all. Therefore:
+
+- The system prompt addition is one constant text.
+- Mid-task state travels in stored tool results: `cerebri_route` and `cerebri_step` return the state with a `next` hint, and a finished planned check appends the new phase to its own result.
+- A plugin-labelled note is injected only for a new request, when no note survives (start, restart, compaction), or when state changed and the last message is a user message. Each note is re-inserted at the same position on every later request; notes are held in memory and are not stored in the session.
+
+Do not move changing state into the system prompt or append it to each request. Both were measured to discard the whole cache.
 
 ## Persistence and authorization limits
 
