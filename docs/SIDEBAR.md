@@ -1,5 +1,7 @@
 # Sidebar (Operation Cerebellum)
 
+> **0.2 target:** keep the existing native sidebar, slot, packaging and view/model separation. Replace managed lifecycle data with native session/model/team/run facts and explicitly advisory progress, never a gate. See [Operation Simplification](OPERATION-SIMPLIFICATION.md#keep-operation-cerebellum-native-tui). Existing alpha behavior below is not yet migrated. Approval, rollback and reassignment RPC controls are out of scope; use native controls.
+
 A read-only Cerebri section in the OpenCode sidebar. Phases 1 and 2 of the brief; controls wait for owner review.
 
 ## Install

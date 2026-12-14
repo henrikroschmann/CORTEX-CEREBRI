@@ -1,30 +1,28 @@
 # Roadmap and owner gates
 
-Updated 2026-12-13. The owner authorized an original native plugin while M1.3 remains blocked. Candidate development and evaluation qualification are distinct tracks. The alpha PR has been merged into main, but this is not release or benchmark authorization.
+Updated 2026-12-14. The owner agreed to [ADR 0005](adr/0005-engineering-intelligence-not-runtime.md): engineering intelligence, not engineering runtime. Freeze alpha.3 feature development. Preserve the native TUI delivered by PR #11. The next candidate is provisionally 0.2; not implemented or released.
 
 | Track | Status | Exit evidence |
 | --- | --- | --- |
-| M0 Genesis | Historical foundation committed | charter, principles, research and decisions |
-| M1 Baseline | BLOCKED at M1.3 | independent qualified cases/graders, isolated host/model/config and frozen evaluation protocol |
-| Alpha.1 | Implemented | eight original skills, five registered roles, routing and contract tests |
-| Alpha.2 | Implemented | sixteen conditional references, source traceability and role-checked retrieval |
-| Alpha.3 | Implemented; prior CI passed | lifecycle gates, evidence fingerprint, persistence, independent review and bounded feedback |
-| Alpha.3.1 | Packaging/documentation revision | compatible Node installation, validated build, CI re-run and owner review |
-| Alpha.3.2 distribution | Prepared; publishing pending | scoped package, fresh CI, manual release and second-machine smoke |
-| Native runtime qualification (alpha.4 goal) | Pending | real OpenCode activation, session/hook behavior, cancellation/recovery, permissions and failure injection |
-| Comparative evaluation | Blocked by baseline and host gates | matched trials, ablations, hidden graders, actual cost and changeability |
-| Personal production use / release | Pending | observed value, security/provider policy, license/distribution audit, reproducible installation and owner approval |
+| M0 Genesis | Historical foundation | Charter, principles, research |
+| M1 baseline / M1.3 | BLOCKED | Independent qualified cases/graders, isolated host/model/config and frozen evaluation |
+| Alpha.1–3.8 | Historical/current implementation; experimental | Preserve Git history and previous packages; no professional-use recommendation |
+| Operation Cerebellum (native sidebar) | Existing implementation | Retain rendering/packaging; migrate data source and requalify |
+| Operation Simplification | Next implementation | Delete lifecycle and executable policy, retain skills/lead/native TUI; document actual surface reduction |
+| Native qualification | Pending | Packed plugin on real OpenCode host; interaction, permissions, recovery, coexistence and sidebar cases |
+| Comparative evaluation | Blocked by baseline and host gates | Matched trials, hidden graders, actual quality, cost and usability |
+| Personal production use / release | Pending | Verified value, security/provider policy, license/distribution audit, reproducible installation and owner authorization |
 
 ## Next concrete work
 
-Qualify the package on the pinned OpenCode 2.5.1 host, using the [native checklist](LIFECYCLE.md#native-host-qualification-checklist). Keep the one-writer policy until child-session identity, scope isolation and recovery are proven. Check build dependency closure and commit a reviewed lock; make CI a required PR check with owner authorization. Close M1.3 independently before comparative scoring. Screen candidate-visible references for evaluation contamination.
+Follow [Operation Simplification](OPERATION-SIMPLIFICATION.md) for deletion inventory, staged delivery, real-host acceptance matrix, comparative evaluation and migration. No lifecycle replacement or additional orchestration; preserve the existing TUI as a non-blocking observer. Keep native permissions and external enforcement authoritative. Evaluate any additional feature only after the minimal candidate proves its value.
 
 ## Engineering playbooks
 
-Fast: focused discovery, short plan, direct change and verification. Standard: substantive discovery, design, plan, implementation, checks and independent Critic. Deep: consequential or empirical tasks with stronger evidence and targeted specialists. Read-only modes do not write or certify implementation. These are policy profiles, not proof of actual model adherence.
+Fast: focused understanding, direct change and verification. Standard: substantive discovery, design, plan, implementation, checks and independent Critic. Deep: consequential or empirical tasks with stronger evidence and targeted specialists. These are reasoning strategies, not permission states. Read-only work respects its scope.
 
 Feature: discover/reuse → design → plan → TDD slices → validate → challenge. Bug: reproduce and trace cause → regression check → fix → verify. Refactor: baseline → identify seam → incremental equivalence. Performance: target/workload → profile → freeze benchmark → controlled experiments → regressions/review. Critical architecture: compare options → owner decision → bounded implementation → contracts/security/performance.
 
 ## Stop conditions
 
-Do not claim native enforcement, safety, baseline qualification or engineering superiority from mock contracts or CI alone. Preserve evaluator-only materials outside agent workspaces. Reject faster wrong results, stale evidence and unjustified scope changes. If a smaller alternative performs equally well, remove the extra mechanism. No merge, publishing, deployment or comparative trials beyond owner-authorized gates.
+Do not claim native compatibility, safety, baseline qualification or engineering superiority from mock contracts or CI alone. Preserve evaluator-only materials outside agent workspaces. Reject faster wrong results, stale evidence and unjustified scope changes. If a smaller alternative performs equally well, remove the extra mechanism. No merge, publishing, deployment or comparative trials beyond owner-authorized gates.
