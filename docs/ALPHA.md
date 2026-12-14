@@ -1,6 +1,6 @@
-# Cerebri 0.1.0-alpha.3.2 — managed lifecycle candidate
+# Cerebri 0.1.0-alpha.3.4 — managed lifecycle candidate
 
-Experimental candidate; native-host qualification remains pending. Alpha.3.2 introduces scoped package distribution without runtime changes. Owner authorized the candidate implementation while M1.3 remains blocked. No engineering superiority or production safety claim.
+Experimental candidate; native-host qualification remains pending. Alpha.3.4 fixes concurrent validation admission and result tracking; alpha.3.3 improved discovery. Owner authorized the candidate implementation while M1.3 remains blocked. No engineering superiority or production safety claim.
 
 ## Install a published package
 

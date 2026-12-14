@@ -5,7 +5,9 @@ import assert from "node:assert/strict";
 import { mkdtemp, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { execFileSync, spawnSync } from "node:child_process";
+import { execFileSync, execFile } from "node:child_process";
+import { promisify } from "node:util";
+const run=promisify(execFile);
 import plugin from "@henrikroschmann/cortex-cerebri";
 
 function host(directory) {
@@ -46,6 +48,7 @@ test("installed plugin: discovery, plan, real failed check, correction, critic r
     git("init","-q");git("config","user.name","CI fixture");git("config","user.email","ci@example.invalid");
     await writeFile(join(directory,"value.txt"),"wrong");
     await writeFile(join(directory,"check.mjs"),'import assert from "node:assert/strict"; import {readFileSync} from "node:fs"; assert.equal(readFileSync("value.txt","utf8"),"correct");\n');
+    await writeFile(join(directory,"build.mjs"),"export const fixture = true;\n");
     git("add",".");git("commit","-qm","fixture");
     const h=host(directory);
     assert.equal(plugin.id,"cortex-cerebri");
@@ -75,20 +78,30 @@ test("installed plugin: discovery, plan, real failed check, correction, critic r
     const knowledge=await h.tools.get("cerebri_knowledge").execute({topic:"design/module-depth"},lead);
     assert.match(knowledge.content,/deletion test/i);
     await step("discovered",{summary:"Read the fixture",reuse:"Use existing file and check"});
-    await step("planned",{scope:"Correct fixture value",steps:["Edit value.txt"],acceptance:["Check exits zero"],checks:[{id:"fixture",command}]});
+    await step("planned",{scope:"Correct fixture value",steps:["Edit value.txt"],acceptance:["Check exits zero"],checks:[{id:"fixture",command},{id:"lint",command:"node --check check.mjs"},{id:"build",command:"node --check build.mjs"}]});
     assert.equal((await status()).phase,"implement");
     assert.equal(await permitted("edit",["value.txt"]),"allow");
 
     let count=0;
     const validate=async expected=>{
       await step("candidate");
-      const event={...lead,tool:"shell",id:"check"+(++count),input:{command}};
-      await h.hooks.get("execute.before")(event);
-      assert.equal(await permitted("shell",[command]),"ask");
-      const result=spawnSync(process.execPath,["check.mjs"],{cwd:directory,encoding:"utf8",timeout:10000});
-      assert.equal(result.error,undefined);
-      assert.equal(result.status,expected);
-      await h.hooks.get("execute.after")({...event,status:"completed",result:{output:{exitCode:result.status,output:result.stdout+result.stderr}}});
+      const specs=[[command,["check.mjs"]],["node --check check.mjs",["--check","check.mjs"]],["node --check build.mjs",["--check","build.mjs"]]];
+      const events=specs.map(([cmd])=>({...lead,tool:"shell",id:"check"+(++count),input:{command:cmd}}));
+      await Promise.all(events.map(e=>h.hooks.get("execute.before")(e)));
+      assert.equal((await status()).pendingChecks.length,3);
+      for(const event of events)assert.equal(await permitted("shell",[event.input.command]),"ask");
+      const results=await Promise.all(specs.map(async ([,args])=>{
+        try{const r=await run(process.execPath,args,{cwd:directory,encoding:"utf8",timeout:10000});return {exitCode:0,output:r.stdout+r.stderr};}
+        catch(e){assert.ok(Number.isInteger(e.code));return {exitCode:e.code,output:e.stdout+e.stderr};}
+      }));
+      assert.equal(results[0].exitCode,expected);
+      assert.equal(results[1].exitCode,0);assert.equal(results[2].exitCode,0);
+      await h.hooks.get("execute.after")({...events[0],status:"completed",result:{output:results[0]}});
+      assert.equal((await status()).phase,"validate");
+      await h.hooks.get("execute.after")({...events[2],status:"completed",result:{output:results[2]}});
+      assert.equal((await status()).phase,"validate");
+      await h.hooks.get("execute.after")({...events[1],status:"completed",result:{output:results[1]}});
+
     };
     await validate(1);
     const failed=await status();
@@ -125,7 +138,7 @@ test("installed plugin: discovery, plan, real failed check, correction, critic r
     const done=await status();
     assert.equal(done.phase,"completed");assert.equal(done.verified,true);
     assert.equal(done.attempts,2);assert.equal(done.review.childID,"child2");
-    assert.equal(done.review.artifact,done.candidate);assert.equal(done.checks[0].artifact,done.candidate);
+    assert.equal(done.review.artifact,done.candidate);assert.equal(done.checks.length,3);assert.ok(done.checks.every(c=>c.artifact===done.candidate&&c.exitCode===0));
     assert.equal(await permitted("edit",["value.txt"]),"deny");
     assert.equal(h.notices.length,1);
     await cleanup();cleanup=null;assert.equal(h.disposed(),10);

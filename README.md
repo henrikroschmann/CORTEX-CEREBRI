@@ -6,7 +6,7 @@
 
 Cerebri is an original, risk-adaptive engineering methodology implemented as a native OpenCode V2 plugin. It combines repository discovery, architectural reasoning, reuse-first simplicity, disciplined implementation, empirical verification and independent review under one managed lifecycle. It is not a Superpowers wrapper or another agent runtime.
 
-**Status:** `0.1.0-alpha.3.3` — managed lifecycle alpha, discovery usability fix, with versioned GitHub Packages distribution. Experimental; publication requires a successful release workflow. The previous alpha.3 build passed its full Node suite and packaged orchestration smoke on GitHub Actions. Live OpenCode host qualification, the frozen evaluation baseline and comparative evidence are still outstanding. See [CI evidence](docs/CI.md).
+**Status:** `0.1.0-alpha.3.4` — managed lifecycle alpha, discovery and concurrent validation fixes, with versioned GitHub Packages distribution. Experimental; publication requires a successful release workflow. The previous alpha.3 build passed its full Node suite and packaged orchestration smoke on GitHub Actions. Live OpenCode host qualification, the frozen evaluation baseline and comparative evidence are still outstanding. See [CI evidence](docs/CI.md).
 
 [![Cerebri CI](https://github.com/henrikroschmann/CORTEX-CEREBRI/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/henrikroschmann/CORTEX-CEREBRI/actions/workflows/ci.yml)
 
@@ -20,7 +20,7 @@ Cerebri is an original, risk-adaptive engineering methodology implemented as a n
 
 ## Install a released package
 
-After the first successful release, install the scoped package `@henrikroschmann/cortex-cerebri@0.1.0-alpha.3.3` using [registry authentication and OpenCode configuration](docs/DISTRIBUTION.md). No source checkout is required. GitHub Packages requires a read token even for public packages. For contributors and local development, use the quick start below.
+After the first successful release, install the scoped package `@henrikroschmann/cortex-cerebri@0.1.0-alpha.3.4` using [registry authentication and OpenCode configuration](docs/DISTRIBUTION.md). No source checkout is required. GitHub Packages requires a read token even for public packages. For contributors and local development, use the quick start below.
 
 ## Quick start
 
@@ -106,7 +106,7 @@ This is the writable path. Read-only planning/explanation finishes without writa
 | Standard | Proportionate design and bounded slices, behavioral/regression checks | Independent Critic |
 | Deep | Consequential or empirical work; stronger analysis and evidence, optional specialists | Independent correctness/security and structural judgment |
 
-The state machine owns gate transitions. The model supplies classification, plan, acceptance and reasoning; it cannot directly grant an approval or mark the workflow completed. A matching fingerprint and successful shell exit do not alone prove meaningful test coverage. See [lifecycle contract and limitations](docs/LIFECYCLE.md).
+The state machine owns gate transitions. The model supplies classification, plan, acceptance and reasoning; it cannot directly grant an approval or mark the workflow completed. Independent planned checks may run concurrently and finish out of order. Failures drain the admitted batch before remediation; dependent checks must be sequenced. A matching fingerprint and successful shell exit do not alone prove meaningful test coverage. See [lifecycle contract and limitations](docs/LIFECYCLE.md).
 
 ## Engineering knowledge
 
