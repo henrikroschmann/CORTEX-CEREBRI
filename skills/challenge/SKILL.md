@@ -16,9 +16,9 @@ description: "Independently challenge correctness, security, architecture and un
 
 ## On-demand knowledge
 
-Call cerebri_knowledge with a single exact topic ID when its trigger applies. Do not load all references by default.
+Use the attached references below only when relevant.
 
-- challenge/structural-simplification — Find concrete opportunities to eliminate complexity and improve ownership.
-- challenge/correctness-risk — Independent contract, security, state and evidence challenge.
+- references/structural-simplification.md — Find concrete opportunities to eliminate complexity and improve ownership.
+- references/correctness-risk.md — Independent contract, security, state and evidence challenge.
 
 **Exit:** Independent actionable verdict and remaining uncertainty. No unrelated rewrite.

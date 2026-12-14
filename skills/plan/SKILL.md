@@ -15,9 +15,9 @@ description: "Plan bounded vertical slices, safe delegation and verifiable incre
 
 ## On-demand knowledge
 
-Call cerebri_knowledge with a single exact topic ID when its trigger applies. Do not load all references by default.
+Use the attached references below only when relevant.
 
-- plan/verifiable-slices — Vertical increments and explicit verification boundaries.
-- plan/delegation-isolation — Bounded handoffs, worktree safety, independent review.
+- references/verifiable-slices.md — Vertical increments and explicit verification boundaries.
+- references/delegation-isolation.md — Bounded handoffs, worktree safety, independent review.
 
 **Exit:** Executable bounded plan or concise direct path. No new scheduler or automatic publishing.

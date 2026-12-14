@@ -1,5 +1,7 @@
 # Operation Lifecycle — alpha.3
 
+> Historical alpha instructions. Use the [candidate guide](../README.md) for this checkout.
+
 Lifecycle contract updated for alpha.3.8. Experimental native integration candidate. Not host-qualified. M1.3 baseline blockers remain. One active workflow per real user request within a root Cerebri session; the plugin owns transitions, OpenCode owns execution. No external scheduler, new model client or new agent roles.
 
 ## Start and operate

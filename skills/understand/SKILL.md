@@ -15,9 +15,9 @@ description: "Resolve intent, domain ambiguity, scope and observable acceptance 
 
 ## On-demand knowledge
 
-Call cerebri_knowledge with a single exact topic ID when its trigger applies. Do not load all references by default.
+Use the attached references below only when relevant.
 
-- understand/decision-interview — Decision dependencies, acceptance examples and consequential ambiguity.
-- understand/domain-model — Domain terms, invariants, scenarios, glossary and ADR economy.
+- references/decision-interview.md — Decision dependencies, acceptance examples and consequential ambiguity.
+- references/domain-model.md — Domain terms, invariants, scenarios, glossary and ADR economy.
 
 **Exit:** Agreed outcome, boundaries, acceptance and open decisions. No mandatory interview/spec for a local task.

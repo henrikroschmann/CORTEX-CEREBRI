@@ -8,6 +8,6 @@ Test the real boundary at least once. A test that supplies its own fake for a de
 
 Evidence record: claim, artifact identity including relevant dirty/untracked changes, environment/tool versions, exact command/workload, exit code, relevant output or path, timestamp, verdict, limitations. For a bug verify original symptom or red/green control. For delegated work inspect actual diff and rerun applicable checks. Re-read requirements; tests alone don't establish every acceptance condition.
 
-Review and evidence apply to the inspected artifact. Subsequent relevant changes invalidate affected checks and review; rerun them and report which evidence is fresh. If artifact identity can't be established, say so. Current Cerebri receipts don't contain trusted exit codes or artifact hashes; status is not approval.
+Review and evidence apply to the inspected artifact. Subsequent relevant changes invalidate affected checks and review; rerun them and report which evidence is fresh. If artifact identity can't be established, say so.
 
 Use PASS for a specific check that ran and met its criterion, FAIL for contradicted behavior, BLOCKED when required check cannot run, NOT RUN for an optional omitted check. Example: a simulated hardware driver proves how the calling code handles error responses, not real device timing or reliability. Report those separately.
