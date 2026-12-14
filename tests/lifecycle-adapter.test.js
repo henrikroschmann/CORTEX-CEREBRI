@@ -101,7 +101,34 @@ test("stale candidate at check start blocks rather than authorizing shell",async
 test("manual continuation opt-out and context restore",async()=>{
  const x=fixture();x.ctx.options.autoContinue=false;const l=x.create();await setup(l);
  await l.idle({sessionID:"root",background:[]});assert.equal(x.notices.length,0);
- const e={sessionID:"root",agent:"cerebri",system:[]};await l.context(e);assert.ok(e.system[0].text.includes("implement"));
+ const e={sessionID:"root",agent:"cerebri",system:[]};await l.context(e);assert.ok(note(e).includes('"phase":"implement"'));
+});
+const note=e=>e.messages.findLast(m=>m.content?.[0]?.text?.startsWith("[Cerebri workflow state")).content[0].text;
+test("each request only extends the previous one, with a constant system text",async()=>{
+ const x=fixture(),l=x.create(),history=[{role:"user",id:"message",content:[]}];
+ const ask=async()=>{const e={sessionID:"root",agent:"cerebri",messages:structuredClone(history),system:[]};await l.context(e);return e;};
+ await l.onPrompt({sessionID:"root",messageID:"message",prompt:{text:"fix it"}});
+ const sent=[await ask()];assert.match(note(sent[0]),/new owner request/);
+ const turn=async work=>{await work();history.push({role:"assistant",content:[]},{role:"tool",content:[]});sent.push(await ask());};
+ await turn(()=>l.route({...risk,consequential:true},lead));
+ await turn(()=>l.step({type:"discovered",summary:"p",reuse:"r"},lead));
+ await turn(()=>l.step(plan,lead));
+ for(let i=1;i<sent.length;i++){
+  assert.deepEqual(sent[i].system,sent[0].system);
+  assert.deepEqual(sent[i].messages.slice(0,sent[i-1].messages.length),sent[i-1].messages,"request "+i+" rewrote history");
+ }
+ assert.equal(sent.at(-1).messages.filter(m=>m.role==="user").length,2,"no user message is injected mid-task");
+ history.push({role:"assistant",content:[]},{role:"user",id:"later",content:[]});
+ assert.match(note(await ask()),/"approvalToken":"message:1"/);
+ history.splice(0,history.length,{role:"user",content:[{type:"text",text:"summary"}]});
+ assert.match(note(await ask()),/"phase":"approval"/);
+});
+test("a finished check reports the new phase in its own stored result",async()=>{
+ const x=fixture(),l=x.create();await setup(l);await l.step({type:"candidate"},lead);
+ const e={agent:"cerebri",sessionID:"root",tool:"shell",id:"call",input:{command:"npm test"}};
+ await l.before(e);
+ const after={...e,status:"completed",result:{content:"ok",output:{exitCode:0,output:"ok"}}};await l.after(after);
+ assert.deepEqual(after.result.content[0],{type:"text",text:"ok"});assert.match(after.result.content[1].text,/phase: ready/);
 });
 
 async function validationBatch(l){

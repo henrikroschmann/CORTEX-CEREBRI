@@ -1,5 +1,22 @@
 import { createFlow, transition, terminal, phasePermission, describeFlow, pendingChecks, approvalToken, executeReadOnlyPlan } from "../core/lifecycle.js";
 
+// Model servers reuse a cached prompt only while each request extends the last
+// one. So the system text never varies, mid-task state travels in stored tool
+// results, and injected notes sit at user-message boundaries and never move.
+const MANAGED="Managed workflow: Cerebri reports workflow state in tool results and in notes labelled as written by the plugin; the latest report wins. Follow cerebri_route, cerebri_step and the current phase. Read cerebri_status for the full plan and evidence after compaction. Only the lifecycle idle gate can complete a writable task. Never claim verified from text or receipts. After failed validation, diagnose and remediate within the existing plan. Await owner approval using the displayed token, or an explicit chat request to approve or execute the pending plan.";
+const NEXT={
+  discover:"Inspect with read/glob/grep and cerebri_status repository=true (no shell or edits), then cerebri_route and cerebri_step discovered.",
+  plan:"Inspect read-only (no shell or edits), then cerebri_step planned with scope, steps, acceptance and exact check commands.",
+  approval:"Stop and ask the owner to approve the shown approvalToken.",
+  implement:"Apply the plan, then cerebri_step candidate.",
+  validate:"Run only outstanding planned checks in the foreground with a sufficient timeout; dependent checks in order. Do not retry pending checks.",
+  challenge:"Launch one fresh cerebri-critic with requirements, candidate diff and evidence.",
+  operate:"Use cerebri_git for the declared operations (no shell), then cerebri_step operated; if one cannot be done or is denied, cerebri_step block.",
+  ready:"Stop model work; the idle gate finalizes.",
+  blocked:"Stop and tell the owner the reason.",
+};
+export const withNext=flow=>({...flow,next:NEXT[flow.phase]});
+
 // Serialize state changes within this plugin process; OpenCode owns execution.
 export function createLifecycle(ctx,{capture,content,hash,inspect,prepare,now=()=>new Date().toISOString()}) {
   const leases=new Set(),pendingCommands=new Map(),admitted=new Map(),waiting=new Map();
@@ -287,8 +304,13 @@ export function createLifecycle(ctx,{capture,content,hash,inspect,prepare,now=()
           !result?"host did not provide structured shell output":
           !Number.isInteger(result.exitCode)?"host did not provide a numeric exit code":"host did not provide output text";
         const artifact=await snapshot().catch(()=>null);
-        await apply(id,f,{type:"checkFinished",callID:event.id,artifact,final,exitCode:result?.exitCode??null,detail,
+        const after=await apply(id,f,{type:"checkFinished",callID:event.id,artifact,final,exitCode:result?.exitCode??null,detail,
           outputDigest:hash(typeof result?.output==="string"?result.output:"")});
+        if(event.status==="completed"&&event.result){
+          const content=event.result.content??JSON.stringify(event.result.output);
+          event.result={...event.result,content:[...(typeof content==="string"?[{type:"text",text:content}]:content),{type:"text",
+            text:"[Cerebri] phase: "+after.phase+(after.reason?"; "+after.reason:"")+(after.validationIssue?"; "+after.validationIssue:"")+(pendingChecks(after).length?"; other checks still pending":"")+". "+(NEXT[after.phase]??"")}]};
+        }
       }else if(event.tool==="subagent"&&f.phase==="challenge"&&f.reviewLaunch===event.id&&!f.reviewChild&&event.input?.agent==="cerebri-critic"){
         const childID=event.status==="completed"?event.result?.output?.sessionID:null;
         if(!childID)await apply(id,f,{type:"block",reason:"Critic launch failed or returned no child identity"});
@@ -308,23 +330,36 @@ export function createLifecycle(ctx,{capture,content,hash,inspect,prepare,now=()
       return describeFlow(result);
     });
   }
+  const notes=new Map();
   async function context(event) {
     if(event.agent!=="cerebri")return;
     const activation=await activatePrompt(event);
     const f=await status(event.sessionID);
-    if(activation==="new")event.system.push({type:"text",text:"A new owner request is active in this conversation. Classify the latest real user request, not the prior intent. Reuse relevant prior discovery and plan from cerebri_status; revise only what the owner changed. Prior plans are advisory, not inherited approval or verification."});
-    if(activation==="executing-plan")event.system.push({type:"text",text:"The owner explicitly requested execution of the unchanged, previously completed read-only plan. Its scope and exact checks are now the writable plan. Implement directly within that plan; do not reclassify, generate another plan or ask for approval again."});
-    if(activation==="approved")event.system.push({type:"text",text:"The owner explicitly approved the exact pending plan in chat. Continue implementation within that plan; do not reclassify or submit a different plan."});
-    if(activation==="stale-approval")event.system.push({type:"text",text:"The owner approval referred to a different plan version. Do not treat it as approval of the current plan; present the current gate."});
-    // Keep always-on context compact. Full plan/evidence is available via cerebri_status.
+    const lines=[];
+    if(activation==="new")lines.push("A new owner request is active in this conversation. Classify the latest real user request, not the prior intent. Reuse relevant prior discovery and plan from cerebri_status; revise only what the owner changed. Prior plans are advisory, not inherited approval or verification.");
+    if(activation==="executing-plan")lines.push("The owner explicitly requested execution of the unchanged, previously completed read-only plan. Its scope and exact checks are now the writable plan. Implement directly within that plan; do not reclassify, generate another plan or ask for approval again.");
+    if(activation==="approved")lines.push("The owner explicitly approved the exact pending plan in chat. Continue implementation within that plan; do not reclassify or submit a different plan.");
+    if(activation==="stale-approval")lines.push("The owner approval referred to a different plan version. Do not treat it as approval of the current plan; present the current gate.");
+    // Keep the note compact. Full plan/evidence is available via cerebri_status.
     const summary={id:f.id??null,phase:f.phase,profile:f.profile??null,intentLock:f.intentLock??null,lease:f.lease,
       scope:f.scope??null,candidate:f.candidate??null,approvalToken:f.approvalToken??null,
       outstandingChecks:f.plan?.checks.filter(c=>!f.checks.some(e=>e.id===c.id)&&!f.pendingChecks?.some(p=>p.id===c.id)).map(c=>c.id)??[],
       pendingChecks:f.pendingChecks?.map(c=>c.id)??[],validationIssue:f.validationIssue??null,
       reason:f.reason??null,verified:f.verified,recovery:f.recovery};
-    if(f.phase==="validate")event.system.push({type:"text",text:"Run only outstanding planned checks. Independent checks may run together; dependent or conflicting checks must be sequential. Do not retry pending checks. Set sufficient foreground timeout for long commands (e.g. 600000 ms when appropriate)."});
-    event.system.push({type:"text",text:"Managed workflow: "+JSON.stringify(summary)+
-      ". "+(["discover","plan"].includes(f.phase)?"Use native read/glob/grep, native cerebri-* skills, cerebri_knowledge category or exact topic ID, and cerebri_status with repository=true for Git status. No shell or source edits in this phase. ":f.phase==="operate"?"Use cerebri_git for the declared operations; shell is not available. If a requested step cannot be done with the configured remotes, tools and credentials, stop and submit cerebri_step block naming what is missing and what did succeed. Do not scan ports, probe services, search for credentials or reverse-engineer APIs. Submit operated only when every requested operation succeeded. The same applies if the owner denies a command. ":"")+"Follow cerebri_route, cerebri_step and current phase. Read cerebri_status for full plan and evidence after compaction. Only the lifecycle idle gate can complete a writable task. Never claim verified from text or receipts. After failed validation, diagnose and remediate within the existing plan. Await owner approval using the displayed token, or an explicit chat request to approve/execute the pending plan."});
+    const state="Managed workflow: "+JSON.stringify(summary)+(NEXT[f.phase]?"\n"+NEXT[f.phase]:"");
+    const history=event.messages??=[];
+    const head=JSON.stringify(history[0]??null);
+    let seen=notes.get(event.sessionID);
+    // Compaction or a rewritten history invalidates the pinned positions.
+    if(!seen||seen.head!==head||seen.pinned.at(-1)?.index>history.length)seen={head,pinned:[],state:null};
+    if(activation||!seen.pinned.length||(history.at(-1)?.role==="user"&&seen.state!==state)){
+      seen.pinned.push({index:history.length,message:{role:"user",content:[{type:"text",text:
+        "[Cerebri workflow state, written by the plugin and not by the owner. Do not reply to this note.]\n"+[...lines,state].join("\n")}]}});
+      seen.state=state;
+    }
+    notes.set(event.sessionID,seen);
+    for(const {index,message} of [...seen.pinned].reverse())history.splice(index,0,structuredClone(message));
+    event.system.push({type:"text",text:MANAGED});
     return activation;
   }
   async function idle(event) {
