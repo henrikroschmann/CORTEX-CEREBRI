@@ -1,14 +1,16 @@
 {
   "name": "@henrikroschmann/cortex-cerebri",
-  "version": "0.1.0-alpha.3.7",
+  "version": "0.1.0-alpha.3.8",
   "type": "module",
   "description": "Original adaptive engineering methodology for OpenCode V2",
   "exports": {
-    ".": "./plugin/index.js"
+    ".": "./plugin/index.js",
+    "./tui": "./tui/index.tsx"
   },
   "files": [
     "core",
     "plugin",
+    "tui",
     "skills",
     "THIRD_PARTY_NOTICES.md"
   ],
@@ -20,7 +22,7 @@
   },
   "scripts": {
     "test": "node --test tests/*.test.js",
-    "check": "node --check plugin/index.js && node --check plugin/adapter.js && node --check core/policy.js && node --check core/knowledge.js && node --check core/lifecycle.js && node --check core/evidence.js && node --check core/operations.js && node --check plugin/lifecycle.js && node --check scripts/build.mjs && node --check scripts/check-pack.mjs && node --check scripts/packaged-orchestration.test.mjs && node --check scripts/bench/run.mjs && node --check scripts/bench/forward.mjs",
+    "check": "node --check plugin/index.js && node --check plugin/adapter.js && node --check core/policy.js && node --check core/knowledge.js && node --check core/lifecycle.js && node --check core/evidence.js && node --check core/operations.js && node --check plugin/lifecycle.js && node --check scripts/build.mjs && node --check scripts/check-pack.mjs && node --check scripts/packaged-orchestration.test.mjs && node --check scripts/bench/run.mjs && node --check scripts/bench/forward.mjs && node --check plugin/rpc.js && node --check plugin/view.js && node --check tui/model.js",
     "build": "node scripts/build.mjs"
   },
   "license": "UNLICENSED",
@@ -35,5 +37,21 @@
   "publishConfig": {
     "registry": "https://npm.pkg.github.com",
     "tag": "alpha"
+  },
+  "peerDependencies": {
+    "@opentui/core": ">=0.8.0",
+    "@opentui/solid": ">=0.8.0",
+    "solid-js": ">=1.9.0"
+  },
+  "peerDependenciesMeta": {
+    "@opentui/core": {
+      "optional": true
+    },
+    "@opentui/solid": {
+      "optional": true
+    },
+    "solid-js": {
+      "optional": true
+    }
   }
 }
