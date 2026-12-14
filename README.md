@@ -6,7 +6,7 @@
 
 Cerebri is an original, risk-adaptive engineering methodology implemented as a native OpenCode V2 plugin. It combines repository discovery, architectural reasoning, reuse-first simplicity, disciplined implementation, empirical verification and independent review under one managed lifecycle. It is not a Superpowers wrapper or another agent runtime.
 
-**Status:** `0.1.0-alpha.3.5` — managed lifecycle alpha, conversational request handoff, discovery and concurrent validation fixes, with versioned GitHub Packages distribution. Experimental; publication requires a successful release workflow. The previous alpha.3 build passed its full Node suite and packaged orchestration smoke on GitHub Actions. Live OpenCode host qualification, the frozen evaluation baseline and comparative evidence are still outstanding. See [CI evidence](docs/CI.md).
+**Status:** `0.1.0-alpha.3.6` — managed lifecycle alpha, confirmed Git operations, stable request prefix for model caching, with versioned GitHub Packages distribution. Experimental; publication requires a successful release workflow. The previous alpha.3 build passed its full Node suite and packaged orchestration smoke on GitHub Actions. Live OpenCode host qualification, the frozen evaluation baseline and comparative evidence are still outstanding. See [CI evidence](docs/CI.md).
 
 [![Cerebri CI](https://github.com/henrikroschmann/CORTEX-CEREBRI/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/henrikroschmann/CORTEX-CEREBRI/actions/workflows/ci.yml)
 
@@ -20,7 +20,7 @@ Cerebri is an original, risk-adaptive engineering methodology implemented as a n
 
 ## Install a released package
 
-After the first successful release, install the scoped package `@henrikroschmann/cortex-cerebri@0.1.0-alpha.3.5` using [registry authentication and OpenCode configuration](docs/DISTRIBUTION.md). No source checkout is required. GitHub Packages requires a read token even for public packages. For contributors and local development, use the quick start below.
+After the first successful release, install the scoped package `@henrikroschmann/cortex-cerebri@0.1.0-alpha.3.6` using [registry authentication and OpenCode configuration](docs/DISTRIBUTION.md). No source checkout is required. GitHub Packages requires a read token even for public packages. For contributors and local development, use the quick start below.
 
 ## Quick start
 
