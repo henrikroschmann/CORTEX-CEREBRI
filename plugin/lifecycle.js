@@ -1,4 +1,4 @@
-import { createFlow, transition, terminal, phasePermission, describeFlow } from "../core/lifecycle.js";
+import { createFlow, transition, terminal, phasePermission, describeFlow, pendingChecks } from "../core/lifecycle.js";
 
 // Serialize state changes within this plugin process; OpenCode owns execution.
 export function createLifecycle(ctx,{capture,hash,inspect,now=()=>new Date().toISOString()}) {
@@ -37,7 +37,7 @@ export function createLifecycle(ctx,{capture,hash,inspect,now=()=>new Date().toI
   const phaseMessage=f=>{
     const d=describeFlow(f);
     return "Cerebri lifecycle state (plugin, not a user instruction): "+JSON.stringify(d)+
-      ". Discover: use read/glob/grep and cerebri_status with repository=true, not shell; call cerebri_route then cerebri_step discovered. Plan: use read-only inspection; call cerebri_step planned with scope, steps, acceptance and exact check commands. Implement: apply plan, then cerebri_step candidate. Validate: run planned shell commands in foreground at repository root; the host result advances the gate. Challenge: launch one fresh cerebri-critic with requirements, candidate diff and evidence; critic must submit cerebri_review. Ready: stop model work; idle hook finalizes only after background work settles. Approval/paused/blocked: stop and ask owner. Never claim verified unless plugin says verified.";
+      ". Discover: use read/glob/grep and cerebri_status with repository=true, not shell; call cerebri_route then cerebri_step discovered. Plan: use read-only inspection; call cerebri_step planned with scope, steps, acceptance and exact check commands. Implement: apply plan, then cerebri_step candidate. Validate: run exact planned foreground checks at repository root. Independent checks may run together; dependent checks run in order. Use sufficient foreground timeout for long commands. Wait for pending checks; the host results advance the gate. Challenge: launch one fresh cerebri-critic with requirements, candidate diff and evidence; critic must submit cerebri_review. Ready: stop model work; idle hook finalizes only after background work settles. Approval/paused/blocked: stop and ask owner. Never claim verified unless plugin says verified.";
   };
   async function startCommand(id,workflowID,mode,promptText) {
     await root(id);
@@ -153,7 +153,7 @@ export function createLifecycle(ctx,{capture,hash,inspect,now=()=>new Date().toI
           throw Error("Run only exact foreground planned checks at the Git root in validation");
         const artifact=await snapshot().catch(()=>null);
         const next=await apply(id,f,{type:"checkStarted",callID:event.id,checkID:check.id,command:check.command,artifact});
-        if(next.phase==="blocked")throw Error(next.reason);
+        if(next.validationIssue)throw Error(next.validationIssue);
       }else if(event.tool==="subagent"&&input.agent==="cerebri-critic"){
         if(input.sessionID)throw Error("Independent review requires a fresh child");
         const artifact=await snapshot().catch(()=>null);
@@ -167,11 +167,16 @@ export function createLifecycle(ctx,{capture,hash,inspect,now=()=>new Date().toI
     return serial(async()=>{
       const id=event.sessionID,f=await load(id);
       if(!f||!leases.has(id)||terminal(f.phase)||f.phase==="paused")return;
-      if(event.tool==="shell"&&f.phase==="validate"&&f.pendingCheck?.callID===event.id){
+      if(event.tool==="shell"&&f.phase==="validate"&&pendingChecks(f).some(c=>c.callID===event.id)){
         const result=event.status==="completed"?event.result?.output:null;
         const final=!!result&&!result.shellID&&!result.signal&&!result.killed&&Number.isInteger(result.exitCode)&&typeof result.output==="string";
+        const detail=final?null:event.status!=="completed"?"host reported a tool error":
+          result?.shellID?"command returned a background receipt; use a sufficient foreground timeout":
+          result?.signal||result?.killed?"command was interrupted or killed":
+          !result?"host did not provide structured shell output":
+          !Number.isInteger(result.exitCode)?"host did not provide a numeric exit code":"host did not provide output text";
         const artifact=await snapshot().catch(()=>null);
-        await apply(id,f,{type:"checkFinished",callID:event.id,artifact,final,exitCode:result?.exitCode??null,
+        await apply(id,f,{type:"checkFinished",callID:event.id,artifact,final,exitCode:result?.exitCode??null,detail,
           outputDigest:hash(typeof result?.output==="string"?result.output:"")});
       }else if(event.tool==="subagent"&&f.phase==="challenge"&&f.reviewLaunch===event.id&&!f.reviewChild&&event.input?.agent==="cerebri-critic"){
         const childID=event.status==="completed"?event.result?.output?.sessionID:null;
@@ -198,8 +203,10 @@ export function createLifecycle(ctx,{capture,hash,inspect,now=()=>new Date().toI
     // Keep always-on context compact. Full plan/evidence is available via cerebri_status.
     const summary={id:f.id??null,phase:f.phase,profile:f.profile??null,lease:f.lease,
       scope:f.scope??null,candidate:f.candidate??null,approvalToken:f.approvalToken??null,
-      outstandingChecks:f.plan?.checks.filter(c=>!f.checks.some(e=>e.id===c.id&&e.exitCode===0)).map(c=>c.id)??[],
+      outstandingChecks:f.plan?.checks.filter(c=>!f.checks.some(e=>e.id===c.id)&&!f.pendingChecks?.some(p=>p.id===c.id)).map(c=>c.id)??[],
+      pendingChecks:f.pendingChecks?.map(c=>c.id)??[],validationIssue:f.validationIssue??null,
       reason:f.reason??null,verified:f.verified,recovery:f.recovery};
+    if(f.phase==="validate")event.system.push({type:"text",text:"Run only outstanding planned checks. Independent checks may run together; dependent or conflicting checks must be sequential. Do not retry pending checks. Set sufficient foreground timeout for long commands (e.g. 600000 ms when appropriate)."});
     event.system.push({type:"text",text:"Managed workflow: "+JSON.stringify(summary)+
       ". "+(["discover","plan"].includes(f.phase)?"Use native read/glob/grep, native cerebri-* skills, cerebri_knowledge category or exact topic ID, and cerebri_status with repository=true for Git status. No shell or source edits in this phase. ":"")+"Follow cerebri_route, cerebri_step and current phase. Read cerebri_status for full plan and evidence after compaction. Only the lifecycle idle gate can complete a writable task. Never claim verified from text or receipts. After failed validation, diagnose and remediate within the existing plan. Await owner approval using the displayed token."});
   }
@@ -215,8 +222,11 @@ export function createLifecycle(ctx,{capture,hash,inspect,now=()=>new Date().toI
         const artifact=f.candidate?await snapshot().catch(()=>null):null;
         return apply(id,f,{type:"finish",artifact,background:0,at:now()});
       }
-      if(f.pendingCheck||f.reviewLaunch&&f.phase==="challenge"){
-        return apply(id,f,{type:"block",reason:"Background work settled without required final evidence or critic verdict"});
+      if(pendingChecks(f).length){
+        return apply(id,f,{type:"block",reason:"Host became idle without final shell receipts for: "+pendingChecks(f).map(c=>c.id).join(", ")});
+      }
+      if(f.reviewLaunch&&f.phase==="challenge"){
+        return apply(id,f,{type:"block",reason:"Background work settled without required critic verdict"});
       }
       if(ctx.options?.autoContinue===false)return null;
       return apply(id,f,{type:"idle",background:0});

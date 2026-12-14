@@ -113,3 +113,52 @@ test("review launch is not accidentally denied during native permission assertio
  assert.throws(()=>transition(launch,{type:"reviewStarted",callID:"duplicate",artifact:A}));
  assert.throws(()=>transition(launch,{type:"reviewChild",callID:"other",childID:"child"}));
 });
+
+function batch(){
+ let f=transition(route(),{type:"discovered",summary:"x",reuse:"y"});
+ return candidate(transition(f,{...plan,checks:[...plan.checks,{id:"lint",command:"npm run lint"},{id:"build",command:"npm run build"}]}));
+}
+const begin=(f,key,command)=>transition(f,{type:"checkStarted",callID:key,checkID:key,command,artifact:A});
+const end=(f,key,exitCode=0,artifact=A,final=true)=>transition(f,{type:"checkFinished",callID:key,artifact,exitCode,final,outputDigest:B});
+const admitBatch=()=>begin(begin(begin(batch(),"test","npm test"),"lint","npm run lint"),"build","npm run build");
+test("three planned checks may overlap and finish out of order",()=>{
+ let f=admitBatch();assert.equal(f.pendingChecks.length,3);
+ f=end(f,"build");assert.equal(f.phase,"validate");assert.equal(f.pendingChecks.length,2);
+ f=end(f,"test");assert.equal(f.phase,"validate");assert.equal(allChecksPassed(f),false);
+ f=end(f,"lint");assert.equal(f.pendingChecks.length,0);assert.equal(f.phase,"ready");assert.equal(allChecksPassed(f),true);
+ assert.equal(transition(f,{type:"finish",artifact:A,background:0}).verified,true);
+});
+test("duplicate or unplanned check is rejected without disturbing admitted work",()=>{
+ let f=begin(batch(),"test","npm test");
+ assert.throws(()=>transition(f,{type:"checkStarted",callID:"duplicate",checkID:"test",command:"npm test",artifact:A}));
+ assert.throws(()=>begin(f,"unknown","echo green"));
+ assert.equal(f.pendingChecks.length,1);f=end(f,"test");
+ assert.throws(()=>begin(f,"test","npm test"));assert.equal(f.phase,"validate");
+});
+test("multiple failures drain all pending checks before one remediation round",()=>{
+ let f=admitBatch();f=end(f,"test",1);assert.equal(f.phase,"validate");assert.equal(phasePermission(f,"edit"),false);
+ f=end(f,"lint",2);assert.equal(f.phase,"validate");assert.equal(f.attempts,0);
+ f=end(f,"build");assert.equal(f.phase,"implement");assert.equal(f.attempts,1);
+ assert.equal(f.remediation.includes("check:test"),true);assert.equal(f.remediation.includes("check:lint"),true);
+ assert.equal(f.evidence.length,0);assert.equal(f.lastFailure.evidence.length,3);
+});
+test("stale or nonfinal result drains batch without permitting remediation or delivery",()=>{
+ for(const stale of [true,false]){
+   let f=admitBatch();f=end(f,"test",0,stale?B:A,stale);
+   assert.equal(f.phase,"validate");assert.equal(phasePermission(f,"edit"),false);
+   f=end(f,"lint",1);assert.equal(f.phase,"validate");
+   f=end(f,"build");assert.equal(f.phase,"blocked");assert.equal(f.verified,false);assert.equal(f.attempts,0);
+ }
+});
+test("stale start cannot clear other outstanding checks",()=>{
+ let f=begin(batch(),"test","npm test");
+ f=transition(f,{type:"checkStarted",callID:"lint",checkID:"lint",command:"npm run lint",artifact:B});
+ assert.equal(f.pendingChecks.length,1);assert.equal(f.phase,"validate");
+ f=end(f,"test");assert.equal(f.phase,"blocked");
+});
+test("legacy single pending receipt migrates and remains matched",()=>{
+ let f=begin(batch(),"test","npm test");
+ f.pendingCheck=f.pendingChecks[0];delete f.pendingChecks;delete f.validationIssue;
+ f=end(f,"test");assert.equal(f.pendingChecks.length,0);assert.equal(f.evidence.length,1);
+ assert.equal(Object.hasOwn(f,"pendingCheck"),false);
+});

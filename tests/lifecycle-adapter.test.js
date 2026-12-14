@@ -98,3 +98,40 @@ test("manual continuation opt-out and context restore",async()=>{
  await l.idle({sessionID:"root",background:[]});assert.equal(x.notices.length,0);
  const e={sessionID:"root",agent:"cerebri",system:[]};await l.context(e);assert.ok(e.system[0].text.includes("implement"));
 });
+
+async function validationBatch(l){
+ await l.onPrompt({sessionID:"root",messageID:"message",prompt:{text:"fix it"}});
+ await l.route(risk,lead);await l.step({type:"discovered",summary:"path",reuse:"helper"},lead);
+ await l.step({...plan,checks:[...plan.checks,{id:"lint",command:"npm run lint"},{id:"build",command:"npm run build"}]},lead);
+ await l.step({type:"candidate"},lead);
+ const events=["npm test","npm run lint","npm run build"].map((command,i)=>({...lead,tool:"shell",id:"batch"+i,input:{command}}));
+ await Promise.all(events.map(e=>l.before(e)));
+ return events;
+}
+const receipt=(e,exitCode=0,extra={})=>({...e,status:"completed",result:{output:{exitCode,output:"actual output",...extra}}});
+test("concurrent native before hooks admit distinct checks and out-of-order results",async()=>{
+ const x=fixture(),l=x.create(),events=await validationBatch(l);
+ assert.equal((await l.status("root")).pendingChecks.length,3);
+ await Promise.all([l.after(receipt(events[2])),l.after(receipt(events[0]))]);
+ assert.equal((await l.status("root")).phase,"validate");
+ await l.after(receipt(events[1]));assert.equal((await l.status("root")).phase,"ready");
+ await l.idle({sessionID:"root",background:[]});assert.equal((await l.status("root")).verified,true);
+});
+test("failed parallel check does not unlock writes until batch settles",async()=>{
+ const x=fixture(),l=x.create(),events=await validationBatch(l);
+ await l.after(receipt(events[0],1));
+ const edit={...lead,action:"edit",resources:["src/a"],effect:"allow"};await l.permission(edit);assert.equal(edit.effect,"deny");
+ await l.after(receipt(events[2]));assert.equal((await l.status("root")).phase,"validate");
+ await l.after(receipt(events[1]));assert.equal((await l.status("root")).phase,"implement");
+ assert.equal((await l.status("root")).attempts,1);
+});
+test("background and missing receipts have specific diagnostics and cannot certify",async()=>{
+ const x=fixture(),l=x.create(),events=await validationBatch(l);
+ await l.after(receipt(events[0],0,{shellID:"background"}));
+ assert.equal((await l.status("root")).phase,"validate");
+ await l.after(receipt(events[1]));await l.after(receipt(events[2]));
+ const f=await l.status("root");assert.equal(f.phase,"blocked");assert.match(f.reason,/background receipt/);
+ const y=fixture(),m=y.create();await validationBatch(m);
+ await m.idle({sessionID:"root",background:[{kind:"shell"}]});assert.equal((await m.status("root")).phase,"validate");
+ await m.idle({sessionID:"root",background:[]});assert.match((await m.status("root")).reason,/test, lint, build/);
+});

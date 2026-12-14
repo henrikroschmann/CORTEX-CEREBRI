@@ -26,15 +26,15 @@ export function createFlow(workflowID,intentLock=null) {
   if(![null,"change","plan","review","explain"].includes(intentLock))throw Error("Invalid intent");
   return {version:1,id:workflowID,intentLock,phase:"discover",risk:null,decision:null,floor:null,
     discovery:null,plan:null,planVersion:0,approval:null,candidate:null,evidence:[],
-    review:null,reviewChild:null,reviewLaunch:null,pendingCheck:null,remediation:[],attempts:0,
+    review:null,reviewChild:null,reviewLaunch:null,pendingChecks:[],validationIssue:null,remediation:[],attempts:0,
     continuations:0,idlePhase:null,idleCount:0,reason:null,lastFailure:null,verified:false,verifiedAt:null};
 }
 function invalidate(f) {
   f.candidate=null;f.evidence=[];f.review=null;f.reviewChild=null;f.reviewLaunch=null;
-  f.pendingCheck=null;f.verified=false;f.verifiedAt=null;
+  f.pendingChecks=[];f.validationIssue=null;f.verified=false;f.verifiedAt=null;
 }
 function block(f,reason) {
-  f.phase="blocked";f.reason=reason;f.pendingCheck=null;f.verified=false;return f;
+  f.phase="blocked";f.reason=reason;f.pendingChecks=[];f.verified=false;return f;
 }
 function remediate(f,keys,reason) {
   const unique=[...new Set(keys)];
@@ -54,13 +54,15 @@ function parsePlan(input,readOnly) {
 }
 export const approvalToken=f=>f.id+":"+f.planVersion;
 const needsApproval=f=>f.risk.consequential||!f.risk.clear||f.risk.crossBoundary;
+export const pendingChecks = f => f.pendingChecks ?? (f.pendingCheck ? [f.pendingCheck] : []);
 export function allChecksPassed(f) {
-  return !!f.candidate&&!!f.plan?.checks.length&&f.plan.checks.every(c=>f.evidence.some(e=>
+  return !pendingChecks(f).length&&!f.validationIssue&&!!f.candidate&&!!f.plan?.checks.length&&f.plan.checks.every(c=>f.evidence.some(e=>
     e.id===c.id&&e.command===c.command&&e.artifact===f.candidate&&e.exitCode===0&&e.final===true));
 }
 
 export function transition(previous,event) {
   const f=clone(previous);
+  f.pendingChecks=pendingChecks(f);delete f.pendingCheck;f.validationIssue??=null;
   switch(event.type) {
     case "route": {
       requirePhase(f,"discover");
@@ -94,23 +96,42 @@ export function transition(previous,event) {
       requirePhase(f,"implement");if(!f.plan)throw Error("Missing plan");
       if(needsApproval(f)&&f.approval?.planVersion!==f.planVersion)throw Error("Owner approval missing");
       invalidate(f);f.candidate=digest(event.artifact);f.phase="validate";return f;
-    case "checkStarted":
-      requirePhase(f,"validate");if(f.pendingCheck)throw Error("Validation command already pending");
-      if(event.artifact!==f.candidate)return block(f,"Candidate changed before verification");
+    case "checkStarted": {
+      requirePhase(f,"validate");
+      if(f.validationIssue)throw Error("Validation cannot admit more checks: "+f.validationIssue);
       if(!f.plan.checks.some(c=>c.id===event.checkID&&c.command===event.command))throw Error("Command not in plan");
-      f.pendingCheck={callID:id(event.callID),id:event.checkID,command:event.command,artifact:event.artifact};
+      const callID=id(event.callID);
+      if(f.pendingChecks.some(c=>c.callID===callID||c.id===event.checkID))
+        throw Error("This planned check is already running; wait for its result.");
+      if(f.evidence.some(e=>e.id===event.checkID))
+        throw Error("This planned check already has a result for the current candidate.");
+      if(event.artifact!==f.candidate){
+        f.validationIssue="Candidate changed before verification: "+event.checkID;
+        return f.pendingChecks.length?f:block(f,f.validationIssue);
+      }
+      f.pendingChecks.push({callID,id:event.checkID,command:event.command,artifact:event.artifact});
       return f;
+    }
     case "checkFinished": {
-      requirePhase(f,"validate");const pending=f.pendingCheck;
-      if(!pending||pending.callID!==event.callID)throw Error("Unmatched check result");
-      f.pendingCheck=null;
+      requirePhase(f,"validate");
+      const pending=f.pendingChecks.find(c=>c.callID===event.callID);
+      if(!pending)throw Error("Unmatched check result");
+      f.pendingChecks=f.pendingChecks.filter(c=>c.callID!==event.callID);
       if(event.artifact!==pending.artifact||event.artifact!==f.candidate)
-        return block(f,"Candidate changed during verification; replan before continuing");
-      if(event.final!==true||!Number.isInteger(event.exitCode))return block(f,"No final foreground shell result");
-      const result={id:pending.id,command:pending.command,callID:pending.callID,artifact:pending.artifact,
-        exitCode:event.exitCode,final:true,outputDigest:digest(event.outputDigest)};
-      f.evidence=f.evidence.filter(x=>x.id!==pending.id).concat(result);
-      if(result.exitCode!==0)return remediate(f,["check:"+result.id],"Check failed: "+result.id);
+        f.validationIssue="Candidate changed during verification: "+pending.id+"; replan before continuing";
+      else if(event.final!==true||!Number.isInteger(event.exitCode))
+        f.validationIssue??="No final foreground shell result for "+pending.id+
+          (event.detail?": "+text(event.detail,"result detail",500):"");
+      else {
+        const result={id:pending.id,command:pending.command,callID:pending.callID,artifact:pending.artifact,
+          exitCode:event.exitCode,final:true,outputDigest:digest(event.outputDigest)};
+        f.evidence=f.evidence.filter(x=>x.id!==pending.id).concat(result);
+      }
+      // Review and remediation must wait for every admitted check to settle.
+      if(f.pendingChecks.length)return f;
+      if(f.validationIssue)return block(f,f.validationIssue);
+      const failures=f.evidence.filter(e=>e.exitCode!==0);
+      if(failures.length)return remediate(f,failures.map(e=>"check:"+e.id),"Checks failed: "+failures.map(e=>e.id).join(", "));
       if(allChecksPassed(f))f.phase=f.decision.reviewRequired?"challenge":"ready";
       return f;
     }
@@ -186,7 +207,7 @@ export function describeFlow(f) {
   if(!f)return {phase:"not-started",verified:false};
   return {id:f.id,phase:f.phase,profile:f.decision?.profile??null,routing:f.decision,scope:f.plan?.scope??null,
     plan:f.plan,approvalToken:f.phase==="approval"?approvalToken(f):null,
-    candidate:f.candidate,checks:f.evidence,review:f.review,lastFailure:f.lastFailure,attempts:f.attempts,
+    candidate:f.candidate,checks:f.evidence,pendingChecks:pendingChecks(f),validationIssue:f.validationIssue??null,review:f.review,lastFailure:f.lastFailure,attempts:f.attempts,
     continuations:f.continuations,reason:f.reason,verified:f.verified,verifiedAt:f.verifiedAt,
     limitation:"Verified means planned foreground shell exits and applicable critic gate observed on a matching tracked/nonignored snapshot at completion; not independent test coverage, security or human release approval."};
 }
