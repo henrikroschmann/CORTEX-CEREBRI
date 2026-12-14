@@ -1,5 +1,7 @@
 # Cerebri 0.1.0-alpha.3.8 — managed lifecycle candidate
 
+> Historical alpha instructions. Use the [candidate guide](../README.md) for this checkout.
+
 Experimental candidate; native-host qualification remains pending. Alpha.3.6 adds confirmed Git operations without the engineering lifecycle and keeps the request prefix stable for model caching; alpha.3.5 fixed user-request handoff and execution of unchanged plans; earlier revisions fixed concurrent validation and discovery. Owner authorized the candidate implementation while M1.3 remains blocked. No engineering superiority or production safety claim.
 
 ## Install a published package

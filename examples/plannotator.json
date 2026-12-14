@@ -1,0 +1,17 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "plugins": [
+    { "package": "/absolute/path/to/CORTEX-CEREBRI" },
+    {
+      "package": "@plannotator/opencode@0.29.31",
+      "options": { "workflow": "all-agents", "runtime": "embedded" }
+    }
+  ],
+  "agents": {
+    "cerebri": {
+      "permissions": [
+        { "action": "submit_plan", "resource": "*", "effect": "allow" }
+      ]
+    }
+  }
+}

@@ -12,7 +12,7 @@ Requires Node >=22.19.0 and npm. Use `npm ci --ignore-scripts` when a reviewed l
 
 The build uses native npm pack (no transpiler or bundler), parses the manifest, verifies the required inventory and hashes the tarball. Outputs in dist/:
 
-- henrikroschmann-cortex-cerebri-0.1.0-alpha.3.2.tgz
+- henrikroschmann-cortex-cerebri-0.1.0-alpha.3.8.tgz
 - pack.json
 - SHA256SUMS
 
@@ -22,11 +22,11 @@ Use `npm run build -- /absolute/output-directory` to choose another destination.
 
 1. Install exact direct @opencode/plugin 2.5.1 with scripts disabled and strict Node engines. Use npm ci with a committed lock if available; otherwise generate one and retain it.
 2. Run syntax checks and the complete Node suite.
-3. Run the same package build as local development, requiring all core/plugin modules, eight skills, sixteen references and notices while excluding tests, evaluator docs and secrets.
-4. Install the actual tarball in a clean consumer with strict engines, import the public entrypoint using the installed SDK, and execute deterministic orchestration: discover/plan permissions, real failed subprocess, correction and fresh fingerprint, simulated Critic finding, rework and revalidation, stale reviewer rejection, waiting for outstanding work, completion.
+3. Run the same package build as local development, requiring all plugin and sidebar modules, eight skills, sixteen references and notices while excluding tests, evaluator docs and secrets.
+4. Install the actual tarball in a clean consumer with strict engines, import the public entrypoint using the installed SDK, and test native registrations, model configuration, alias forwarding, reference availability and cleanup.
 5. Check the checksum and upload the tested tarball, manifest, checksum, build identity and resolved build/consumer locks for 14 days.
 
-Real Git, file writes and subprocess exits are exercised. Host session/hook delivery, reviewer verdicts and model decisions are simulated. No live OpenCode host, model or security boundary qualification is implied.
+Registration editors and session delivery are simulated. No live OpenCode host, model or security boundary qualification is implied.
 
 ## Historical observed evidence (alpha.3)
 
