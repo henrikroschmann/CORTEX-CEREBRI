@@ -36,3 +36,9 @@ Merge the plugin entry from [examples/opencode.json](examples/opencode.json) int
 ## Moving from alpha.3
 
 Finish or stop active work. Preserve your branches, dirty files, previous package and configuration. Remove autoContinue, reserved implementer model settings and shortcuts for managed approval, status, resume and cancel. Point the plugin at this checkout and start a fresh native session. Old workflow storage stays untouched and unused. To roll back, restore the previous package and configuration and restart in a fresh session. The [old alpha limitations](docs/LIFECYCLE.md) return with that version.
+
+## Optional Plannotator review
+
+See the [OpenCode 2.5.1 configuration example](examples/plannotator.json). Merge entries into your existing configuration only if you trust the installed Plannotator integration. Its default plan-agent workflow hides submit_plan from the Cerebri lead. The example uses Plannotator's all-agents workflow, which also affects other primary agents. The native permission entry grants only the Cerebri lead access to submit_plan among the Cerebri roles. Keep the current agent when approving. Specify whether to implement after approval.
+
+The lead requests native shell permission for tests and Git. Plan approval grants no shell permission. Specialists have read, glob, grep and selected skill permissions. Preserve native restrictions when customizing agents. Environment file read denials do not sandbox approved shell commands or guarantee that searches cannot reveal secrets. Keep credentials outside the fixture.
