@@ -101,3 +101,12 @@ The stop rule is an instruction, not enforcement. Under `--auto` nothing stops a
 
 Not done: hosted models, vanilla comparison, TUI observation, interactive permission prompts, approval commands, and a successful PR against a real host from inside the plugin.
 
+## Enforced operations
+
+Replaces the earlier `operate` design (native `ask` on arbitrary shell, completion on the model's report) before merge. See [the contract](LIFECYCLE.md#repository-operations).
+
+- Native, scripted model: shell and undeclared actions refused; `operated` refused without results; `cerebri_git` rejected in a non-interactive run without `--auto` and executed with it.
+- Native, Qwen4-35B, one run, `--auto`, no network: branch, source-only commit and push succeeded; the PR was reported blocked because `gh` is absent; no other commands were possible.
+
+Not exercised: an interactive approval prompt, and `pr` against a real host.
+

@@ -24,9 +24,21 @@ The experimental idle hook waits for host background list to be empty, advances 
 
 ## Repository operations
 
-Branch, stage, commit, push and PR requests that change no file content are classified `intent: "operate"`: `discover -> operate -> ready -> completed`. No plan, checks, approval token or Critic. Edits and delegation are denied; each shell command goes to the native `ask` permission. The lead ends with `cerebri_step` `operated` and a summary. A content fingerprint of tracked plus nonignored files (ignoring HEAD and index) is taken at discovery exit and compared at `operated` and at delivery; any change blocks. The result is never `verified`. If any requested step cannot be done, the lead is instructed to submit `block`, not `operated`, and not to search for credentials or probe services. That instruction is guidance to a model, not enforcement: shell commands in this phase are bounded only by the host permission prompt.
+Branch, stage, commit, push and PR requests that change no file content are classified `intent: "operate"`: `discover -> operate -> ready -> completed`. No plan, checks or Critic. Shell, edits and delegation are denied.
 
-This is detection, not prevention. A shell command can still change files or reach remotes, and `--auto` or a permissive host configuration removes the confirmation. Commands that change working files (switching to a differing branch, pull, rebase, reformatting commit hooks) also block. A request that needs edits and publishing is two requests: finish the change, then ask for the operations.
+`discovered` declares the requested `operations`. The lead performs each with `cerebri_git`, a fixed-argument tool:
+
+| Action | Limits |
+| --- | --- |
+| `branch` | Creates a new branch; never switches to an existing one |
+| `stage` | Named changed files only; no directories, globs or `.env` files |
+| `commit` | `paths` must equal the staged files, checked again after approval |
+| `push` | Current branch to a configured remote; no force; refuses `main`, `master` and the remote's default branch |
+| `pr` | `gh pr create` for the current non-default branch on `origin`; needs an installed, authenticated `gh` |
+
+Actions outside the declared list are refused. Each call goes to the native `ask` permission with the exact action, even if host configuration allows everything; a non-interactive run without `--auto` rejects it. `operated` is accepted only when every declared action has an observed success; otherwise the lead submits `block`. The result is never `verified`.
+
+Limits: `--auto` approves without asking. The declared list is the model's reading of the request, so the approval prompt is where the owner checks it. Repository hooks and Git configuration still execute. A remote or PR action has no rollback. A content fingerprint taken at discovery exit is compared at `operated` and at delivery, so a hook that changes files blocks. A request that needs edits and publishing is two requests. This is not OS isolation, and `change` workflows still have permission-asked shell.
 
 ## Tool arguments
 

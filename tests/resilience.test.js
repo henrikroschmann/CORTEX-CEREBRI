@@ -28,23 +28,28 @@ test("string signals are stored as booleans so False cannot act truthy",()=>{
 
 function operating(extra={}){
  let f=transition(createFlow("w"),{type:"route",risk:{...risk,intent:"operate",clear:false,consequential:true,...extra}});
- return transition(f,{type:"discovered",summary:"branch",reuse:"git",artifact:A});
+ return transition(f,{type:"discovered",summary:"branch",reuse:"git",artifact:A,operations:["commit"]});
 }
-test("operate runs shell without a plan or approval, never edits, never verifies",()=>{
+const done=f=>transition(f,{type:"operationResult",action:"commit",ok:true,detail:"commit abc"});
+test("operate needs no plan or approval, has no shell or edits, never verifies",()=>{
  let f=operating();
  assert.equal(f.phase,"operate");
- assert.equal(phasePermission(f,"shell"),true);
+ assert.equal(phasePermission(f,"shell"),false);
  assert.equal(phasePermission(f,"edit"),false);
  assert.equal(phasePermission(f,"subagent",["cerebri-critic"]),false);
  assert.throws(()=>transition(f,{type:"candidate",artifact:A}));
- f=transition(f,{type:"operated",summary:"committed",artifact:A});
+ assert.throws(()=>transition(f,{type:"operated",summary:"committed",artifact:A}),/No successful result for: commit/);
+ assert.throws(()=>transition(f,{type:"operationResult",action:"push",ok:true,detail:""}),/outside this request/);
+ const failed=transition(f,{type:"operationResult",action:"commit",ok:false,detail:"hook"});
+ assert.throws(()=>transition(failed,{type:"operated",summary:"x",artifact:A}),/No successful result/);
+ f=transition(done(f),{type:"operated",summary:"committed",artifact:A});
  assert.equal(f.phase,"ready");assert.equal(phasePermission(f,"shell"),false);
  f=transition(f,{type:"finish",artifact:A,background:0});
  assert.equal(f.phase,"completed");assert.equal(f.verified,false);
 });
 test("operate blocks when file content drifts, at report or at delivery",()=>{
- assert.equal(transition(operating(),{type:"operated",summary:"x",artifact:B}).phase,"blocked");
- const ready=transition(operating(),{type:"operated",summary:"x",artifact:A});
+ assert.equal(transition(done(operating()),{type:"operated",summary:"x",artifact:B}).phase,"blocked");
+ const ready=transition(done(operating()),{type:"operated",summary:"x",artifact:A});
  assert.equal(transition(ready,{type:"finish",artifact:B,background:0}).phase,"blocked");
 });
 test("a change request cannot be reclassified as operate after it was routed",()=>{

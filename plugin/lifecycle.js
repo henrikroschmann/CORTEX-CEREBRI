@@ -1,7 +1,7 @@
 import { createFlow, transition, terminal, phasePermission, describeFlow, pendingChecks, approvalToken, executeReadOnlyPlan } from "../core/lifecycle.js";
 
 // Serialize state changes within this plugin process; OpenCode owns execution.
-export function createLifecycle(ctx,{capture,content,hash,inspect,now=()=>new Date().toISOString()}) {
+export function createLifecycle(ctx,{capture,content,hash,inspect,prepare,now=()=>new Date().toISOString()}) {
   const leases=new Set(),pendingCommands=new Map(),admitted=new Map(),waiting=new Map();
   // Only an actual host user message can change intent or approve a plan.
   const executePhrase=text=>/^(?:execute (?:the )?plan|go ahead and execute (?:the )?plan)[.!]?$/i.test(text.trim());
@@ -42,7 +42,7 @@ export function createLifecycle(ctx,{capture,content,hash,inspect,now=()=>new Da
   const phaseMessage=f=>{
     const d=describeFlow(f);
     return "Cerebri lifecycle state (plugin, not a user instruction): "+JSON.stringify(d)+
-      ". Discover: use read/glob/grep and cerebri_status with repository=true, not shell; call cerebri_route then cerebri_step discovered. Plan: use read-only inspection; call cerebri_step planned with scope, steps, acceptance and exact check commands. Implement: apply plan, then cerebri_step candidate. Operate (Git/hosting requests only): run the requested commands with shell without changing file content, then cerebri_step operated with a summary; if any requested step cannot be done, cerebri_step block instead, without searching for credentials or probing services. Validate: run exact planned foreground checks at repository root. Independent checks may run together; dependent checks run in order. Use sufficient foreground timeout for long commands. Wait for pending checks; the host results advance the gate. Challenge: launch one fresh cerebri-critic with requirements, candidate diff and evidence; critic must submit cerebri_review. Ready: stop model work; idle hook finalizes only after background work settles. Approval/paused/blocked: stop and ask owner. Never claim verified unless plugin says verified.";
+      ". Discover: use read/glob/grep and cerebri_status with repository=true, not shell; call cerebri_route then cerebri_step discovered. Plan: use read-only inspection; call cerebri_step planned with scope, steps, acceptance and exact check commands. Implement: apply plan, then cerebri_step candidate. Operate (Git/hosting requests only): discovered lists the requested operations; perform each with cerebri_git (no shell), then cerebri_step operated; if any cannot be done, cerebri_step block. Validate: run exact planned foreground checks at repository root. Independent checks may run together; dependent checks run in order. Use sufficient foreground timeout for long commands. Wait for pending checks; the host results advance the gate. Challenge: launch one fresh cerebri-critic with requirements, candidate diff and evidence; critic must submit cerebri_review. Ready: stop model work; idle hook finalizes only after background work settles. Approval/paused/blocked: stop and ask owner. Never claim verified unless plugin says verified.";
   };
   async function startCommand(id,workflowID,mode,promptText) {
     await root(id);
@@ -149,6 +149,39 @@ export function createLifecycle(ctx,{capture,content,hash,inspect,now=()=>new Da
       }
       return describeFlow(await apply(context.sessionID,f,event));
     });
+  }
+  // One Git operation at a time. The state lock is not held while the owner decides.
+  let operations=Promise.resolve();
+  function operate(input,context) {
+    const result=operations.then(()=>performOperation(input,context));
+    operations=result.catch(()=>{});return result;
+  }
+  async function performOperation(input,context) {
+    const id=context.sessionID;
+    await root(id);
+    const current=async()=>{
+      const f=await serial(()=>owned(id));
+      if(f.phase!=="operate")throw Error("Git operations require the operate phase, not "+f.phase);
+      if(!f.requested.includes(input.action))throw Error("Operation is outside this request: "+input.action);
+      return f;
+    };
+    const workflow=(await current()).id;
+    const record=(ok,detail)=>serial(async()=>{
+      const f=await load(id);
+      if(f?.id===workflow&&f.phase==="operate")await apply(id,f,{type:"operationResult",action:input.action,ok,detail});
+    });
+    let operation;
+    try{operation=await prepare(ctx.location.directory,input);}
+    catch(e){await record(false,e.message);throw e;}
+    // Rejection throws here; let the host end the step.
+    await ctx.permission.assert({sessionID:id,agent:context.agent,action:"cerebri_git",resources:[operation.summary],
+      source:{type:"tool",messageID:context.messageID,id:context.id}});
+    if((await current()).id!==workflow)throw Error("The request changed while awaiting approval");
+    let detail;
+    try{detail=await operation.execute();}
+    catch(e){await record(false,e.message);throw e;}
+    await record(true,detail);
+    return {action:input.action,result:detail};
   }
   async function status(id) {
     return serial(async()=>{
@@ -280,7 +313,7 @@ export function createLifecycle(ctx,{capture,content,hash,inspect,now=()=>new Da
       reason:f.reason??null,verified:f.verified,recovery:f.recovery};
     if(f.phase==="validate")event.system.push({type:"text",text:"Run only outstanding planned checks. Independent checks may run together; dependent or conflicting checks must be sequential. Do not retry pending checks. Set sufficient foreground timeout for long commands (e.g. 600000 ms when appropriate)."});
     event.system.push({type:"text",text:"Managed workflow: "+JSON.stringify(summary)+
-      ". "+(["discover","plan"].includes(f.phase)?"Use native read/glob/grep, native cerebri-* skills, cerebri_knowledge category or exact topic ID, and cerebri_status with repository=true for Git status. No shell or source edits in this phase. ":f.phase==="operate"?"Run only the requested Git/hosting commands; do not change file content. If a requested step cannot be done with the configured remotes, tools and credentials, stop and submit cerebri_step block naming what is missing and what did succeed. Do not scan ports, probe services, search for credentials or reverse-engineer APIs. Submit operated only when every requested operation succeeded. The same applies if the owner denies a command. ":"")+"Follow cerebri_route, cerebri_step and current phase. Read cerebri_status for full plan and evidence after compaction. Only the lifecycle idle gate can complete a writable task. Never claim verified from text or receipts. After failed validation, diagnose and remediate within the existing plan. Await owner approval using the displayed token, or an explicit chat request to approve/execute the pending plan."});
+      ". "+(["discover","plan"].includes(f.phase)?"Use native read/glob/grep, native cerebri-* skills, cerebri_knowledge category or exact topic ID, and cerebri_status with repository=true for Git status. No shell or source edits in this phase. ":f.phase==="operate"?"Use cerebri_git for the declared operations; shell is not available. If a requested step cannot be done with the configured remotes, tools and credentials, stop and submit cerebri_step block naming what is missing and what did succeed. Do not scan ports, probe services, search for credentials or reverse-engineer APIs. Submit operated only when every requested operation succeeded. The same applies if the owner denies a command. ":"")+"Follow cerebri_route, cerebri_step and current phase. Read cerebri_status for full plan and evidence after compaction. Only the lifecycle idle gate can complete a writable task. Never claim verified from text or receipts. After failed validation, diagnose and remediate within the existing plan. Await owner approval using the displayed token, or an explicit chat request to approve/execute the pending plan."});
     return activation;
   }
   async function idle(event) {
@@ -329,5 +362,5 @@ export function createLifecycle(ctx,{capture,content,hash,inspect,now=()=>new Da
         await notify(id,phaseMessage(next));
     }
   }
-  return {startCommand,abandonCommand,onPrompt,route,step,status,repositoryStatus,control,permission,before,after,review,context,idle};
+  return {startCommand,abandonCommand,onPrompt,route,step,operate,status,repositoryStatus,control,permission,before,after,review,context,idle};
 }

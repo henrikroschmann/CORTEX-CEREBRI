@@ -20,7 +20,7 @@
   },
   "scripts": {
     "test": "node --test tests/*.test.js",
-    "check": "node --check plugin/index.js && node --check plugin/adapter.js && node --check core/policy.js && node --check core/knowledge.js && node --check core/lifecycle.js && node --check core/evidence.js && node --check plugin/lifecycle.js && node --check scripts/build.mjs && node --check scripts/check-pack.mjs && node --check scripts/packaged-orchestration.test.mjs",
+    "check": "node --check plugin/index.js && node --check plugin/adapter.js && node --check core/policy.js && node --check core/knowledge.js && node --check core/lifecycle.js && node --check core/evidence.js && node --check core/operations.js && node --check plugin/lifecycle.js && node --check scripts/build.mjs && node --check scripts/check-pack.mjs && node --check scripts/packaged-orchestration.test.mjs",
     "build": "node scripts/build.mjs"
   },
   "license": "UNLICENSED",
