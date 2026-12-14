@@ -238,3 +238,22 @@ test("queued approval of an old read-only plan cannot execute a replacement plan
  await l.context(visible("oldConsent"));assert.equal((await l.status("root")).phase,"ready");
  assert.equal((await l.status("root")).id,"revision");
 });
+test("adapter captures the session root for operations and allows only host-confirmed shell",async()=>{
+ const x=fixture(),seen=[];x.deps.content=async directory=>{seen.push(directory);return A;};
+ const l=x.create();await prompt(l,{sessionID:"root",messageID:"ops",prompt:{text:"commit and push"}});
+ await l.route({...risk,intent:"operate"},lead);await l.step({type:"discovered",summary:"branch",reuse:"git"},lead);
+ assert.equal((await l.status("root")).phase,"operate");
+ const shellEvent={agent:"cerebri",sessionID:"root",action:"shell",resources:["git push"],effect:"allow"};
+ await l.permission(shellEvent);assert.equal(shellEvent.effect,"ask");
+ const edit={agent:"cerebri",sessionID:"root",action:"edit",resources:["a"],effect:"allow"};
+ await l.permission(edit);assert.equal(edit.effect,"deny");
+ await l.step({type:"operated",summary:"pushed"},lead);await l.idle({sessionID:"root",background:[]});
+ const done=await l.status("root");assert.equal(done.phase,"completed");assert.equal(done.verified,false);
+ assert.deepEqual(seen,["/repo","/repo","/repo"]);
+});
+test("a stray operated report cannot block an unrelated workflow",async()=>{
+ const x=fixture();x.deps.content=async()=>{throw Error("symlink");};
+ const l=x.create();await setup(l);
+ await assert.rejects(l.step({type:"operated",summary:"x"},lead),/Transition not allowed/);
+ assert.equal((await l.status("root")).phase,"implement");
+});

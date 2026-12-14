@@ -98,7 +98,7 @@ flowchart TD
     Y -->|Stale artifact| B
 ```
 
-This is the writable path. Read-only planning/explanation finishes without writable certification; review-only requests report findings without remediation. A failed check or material review finding clears affected evidence and returns to implementation. Two remediation rounds per finding/check identifier and four globally; automatic continuation is capped at eight total and two in one stalled phase. A real new user request starts a new lifecycle in the same conversation when it becomes visible to the model. An unchanged structured read-only plan can be executed by saying “go ahead and execute plan”; an exact pending writable plan can be approved in chat. Changed or incomplete plans require fresh planning and approval. Resume recovers the same request, not a new intent. Native idle-hook scheduling is experimental.
+This is the writable path. Requests that need only Git or hosting operations take a shorter `discover -> operate -> ready` path (see [operations](docs/LIFECYCLE.md#repository-operations)). Read-only planning/explanation finishes without writable certification; review-only requests report findings without remediation. A failed check or material review finding clears affected evidence and returns to implementation. Two remediation rounds per finding/check identifier and four globally; automatic continuation is capped at eight total and two in one stalled phase. A real new user request starts a new lifecycle in the same conversation when it becomes visible to the model. An unchanged structured read-only plan can be executed by saying “go ahead and execute plan”; an exact pending writable plan can be approved in chat. Changed or incomplete plans require fresh planning and approval. Resume recovers the same request, not a new intent. Native idle-hook scheduling is experimental.
 
 | Profile | Planning and execution | Review |
 | --- | --- | --- |
@@ -121,7 +121,7 @@ The state machine owns gate transitions. The model supplies classification, plan
 | Verify | Fresh evidence and controlled performance experiments | Pstack, Superpowers |
 | Challenge | Structural simplification, correctness and risk | Thermos, Pocock |
 
-Reference bodies are loaded one topic at a time through the role-checked `cerebri_knowledge` tool. Category requests such as `{"topic":"design"}` list exact IDs; native skills use the `cerebri-` prefix. In discovery/planning, `cerebri_status` with `{"repository":true}` provides fixed, read-only Git status without granting shell access. See [skills](skills/), [research synthesis and pinned sources](docs/KNOWLEDGE-SYNTHESIS.md), and [third-party notices](THIRD_PARTY_NOTICES.md).
+Reference bodies are loaded one topic at a time through the role-checked `cerebri_knowledge` tool. Category requests such as `{"topic":"design"}` list exact IDs; native skills use the `cerebri-` prefix. In discovery/planning, `cerebri_status` with `{"repository":true}` provides the branch and fixed, read-only Git status, and `{"diff":"unstaged"}` or `{"diff":"staged"}` a bounded diff without `.env` files, without granting shell access. See [skills](skills/), [research synthesis and pinned sources](docs/KNOWLEDGE-SYNTHESIS.md), and [third-party notices](THIRD_PARTY_NOTICES.md).
 
 ## Architecture
 

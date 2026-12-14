@@ -1,4 +1,4 @@
-import { classify } from "./policy.js";
+import { classify, normalizeRisk, intents } from "./policy.js";
 
 export const terminal = phase => ["completed","blocked","cancelled"].includes(phase);
 const clone = value => JSON.parse(JSON.stringify(value));
@@ -23,9 +23,9 @@ const material = finding => ["blocker","major"].includes(finding.severity);
 
 export function createFlow(workflowID,intentLock=null) {
   id(workflowID);
-  if(![null,"change","plan","review","explain"].includes(intentLock))throw Error("Invalid intent");
+  if(intentLock!==null&&!intents.includes(intentLock))throw Error("Invalid intent");
   return {version:1,id:workflowID,intentLock,promptID:null,previousRequest:null,phase:"discover",risk:null,decision:null,floor:null,
-    discovery:null,plan:null,planVersion:0,planArtifact:null,forceApproval:false,approval:null,candidate:null,evidence:[],
+    discovery:null,baseline:null,operation:null,plan:null,planVersion:0,planArtifact:null,forceApproval:false,approval:null,candidate:null,evidence:[],
     review:null,reviewChild:null,reviewLaunch:null,pendingChecks:[],validationIssue:null,remediation:[],attempts:0,
     continuations:0,idlePhase:null,idleCount:0,reason:null,lastFailure:null,verified:false,verifiedAt:null};
 }
@@ -66,22 +66,28 @@ export function transition(previous,event) {
   switch(event.type) {
     case "route": {
       requirePhase(f,"discover");
-      const d=classify(event.risk);
-      if(f.intentLock&&event.risk.intent!==f.intentLock)throw Error("Command intent is locked");
+      const risk=normalizeRisk(event.risk),d=classify(risk);
+      if(f.intentLock&&risk.intent!==f.intentLock)throw Error("Command intent is locked");
       if(f.floor){
         const rank={fast:0,standard:1,deep:2};
         if(rank[d.profile]<rank[f.floor.profile]||(f.floor.readOnly&&!d.readOnly)||
-           (f.floor.approvalRequired&&!(f.forceApproval||event.risk.consequential||!event.risk.clear||event.risk.crossBoundary)))
+           (f.floor.approvalRequired&&!(f.forceApproval||risk.consequential||!risk.clear||risk.crossBoundary)))
           throw Error("Cannot lower risk or approval requirement within this workflow");
       }
-      f.risk=clone(event.risk);f.decision=d;
-      f.floor={profile:d.profile,readOnly:d.readOnly,approvalRequired:!!needsApproval(f)};
-      f.intentLock??=event.risk.intent;return f;
+      f.risk=risk;f.decision=d;
+      f.floor={profile:d.profile,readOnly:d.readOnly,approvalRequired:risk.intent!=="operate"&&!!needsApproval(f)};
+      f.intentLock??=risk.intent;return f;
     }
     case "discovered":
       requirePhase(f,"discover");if(!f.decision)throw Error("Classify before discovery exit");
       f.discovery={summary:text(event.summary,"discovery"),reuse:text(event.reuse,"reuse decision")};
+      if(f.risk.intent==="operate"){f.baseline=digest(event.artifact);f.phase="operate";return f;}
       f.phase="plan";return f;
+    case "operated":
+      requirePhase(f,"operate");
+      f.operation=text(event.summary,"operation summary");
+      if(event.artifact!==f.baseline)return block(f,"Working-tree content changed during operations; files written inside the repository count. Inspect git status.");
+      f.phase="ready";return f;
     case "planned":
       requirePhase(f,"plan");f.plan=parsePlan(event,f.decision.readOnly);f.planVersion++;
       f.approval=null;invalidate(f);
@@ -167,6 +173,7 @@ export function transition(previous,event) {
     case "finish":
       requirePhase(f,"ready");if(event.background!==0)throw Error("Background work remains");
       if(f.candidate&&event.artifact!==f.candidate)return block(f,"Candidate changed before delivery");
+      if(f.risk.intent==="operate"&&event.artifact!==f.baseline)return block(f,"Working-tree content changed during operations; files written inside the repository count. Inspect git status.");
       if(!f.decision.readOnly&&(!allChecksPassed(f)||
           (f.decision.reviewRequired&&(f.review?.verdict!=="APPROVED"||f.review.artifact!==f.candidate))))
         throw Error("Required verification or review missing");
@@ -177,7 +184,7 @@ export function transition(previous,event) {
       f.phase="paused";f.reason=event.reason??"Paused";invalidate(f);f.approval=null;return f;
     case "resume":
       requirePhase(f,"paused","blocked");invalidate(f);f.approval=null;f.plan=null;f.discovery=null;f.risk=null;f.decision=null;
-      f.phase="discover";f.reason=null;f.idlePhase=null;f.idleCount=0;return f;
+      f.baseline=null;f.operation=null;f.phase="discover";f.reason=null;f.idlePhase=null;f.idleCount=0;return f;
     case "cancel":
       if(f.phase==="completed")throw Error("Completed workflow cannot be cancelled");
       invalidate(f);f.phase="cancelled";f.reason="Owner cancelled";return f;
@@ -213,7 +220,7 @@ export function executeReadOnlyPlan(previous,workflowID,artifact) {
 export function phasePermission(f,action,resources=[]) {
   if(!f||terminal(f.phase)||["paused","approval","ready"].includes(f.phase))return false;
   if(action==="edit")return f.phase==="implement"&&!f.decision?.readOnly;
-  if(action==="shell")return ["implement","validate"].includes(f.phase)&&!f.decision?.readOnly;
+  if(action==="shell")return f.phase==="operate"||(["implement","validate"].includes(f.phase)&&!f.decision?.readOnly);
   if(action==="subagent")return !!f.decision&&resources.length>0&&resources.every(role=>
     f.decision.allowedAgents.includes(role)&&(
       (["cerebri-architect","cerebri-investigator"].includes(role)&&["discover","plan"].includes(f.phase))||
@@ -224,7 +231,7 @@ export function phasePermission(f,action,resources=[]) {
 export function describeFlow(f) {
   if(!f)return {phase:"not-started",verified:false};
   return {id:f.id,phase:f.phase,intentLock:f.intentLock,previousRequest:f.previousRequest??null,profile:f.decision?.profile??null,routing:f.decision,scope:f.plan?.scope??null,
-    plan:f.plan,planArtifact:f.planArtifact??null,approvalToken:f.phase==="approval"?approvalToken(f):null,
+    plan:f.plan,operation:f.operation??null,planArtifact:f.planArtifact??null,approvalToken:f.phase==="approval"?approvalToken(f):null,
     candidate:f.candidate,checks:f.evidence,pendingChecks:pendingChecks(f),validationIssue:f.validationIssue??null,review:f.review,lastFailure:f.lastFailure,attempts:f.attempts,
     continuations:f.continuations,reason:f.reason,verified:f.verified,verifiedAt:f.verifiedAt,
     limitation:"Verified means planned foreground shell exits and applicable critic gate observed on a matching tracked/nonignored snapshot at completion; not independent test coverage, security or human release approval."};
