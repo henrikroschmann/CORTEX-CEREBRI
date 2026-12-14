@@ -14,7 +14,7 @@ const risk={intent:"change",clear:true,localized:true,consequential:false,crossB
 test("only true/false words are accepted, in any case",()=>{
  for(const v of [true,"true","True","TRUE"])assert.equal(toBoolean(v,"x"),true);
  for(const v of [false,"false","False","FALSE"])assert.equal(toBoolean(v,"x"),false);
- for(const v of ["yes","no",""," true",0,1,null,undefined,[],{}])assert.throws(()=>toBoolean(v,"x"),/x must be true or false/);
+ for(const v of ["yes","no",""," true",0,1,null,undefined,[],{}])assert.throws(()=>toBoolean(v,"x"),/x must be exactly true or false/);
 });
 test("string signals are stored as booleans so False cannot act truthy",()=>{
  const strings=Object.fromEntries(Object.entries(risk).map(([k,v])=>[k,typeof v==="boolean"?(v?"True":"False"):v]));
@@ -23,7 +23,7 @@ test("string signals are stored as booleans so False cannot act truthy",()=>{
  assert.deepEqual(f.risk,risk);assert.equal(f.floor.approvalRequired,false);
  const {clear,...missing}=risk;
  assert.throws(()=>classify(missing),/every boolean/);
- assert.throws(()=>classify({...risk,clear:"maybe"}),/clear must be true or false/);
+ assert.throws(()=>classify({...risk,clear:"maybe"}),/clear must be exactly true or false/);
 });
 
 function operating(extra={}){

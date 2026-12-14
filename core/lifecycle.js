@@ -68,7 +68,8 @@ export function transition(previous,event) {
     case "route": {
       requirePhase(f,"discover");
       const risk=normalizeRisk(event.risk),d=classify(risk);
-      if(f.intentLock&&risk.intent!==f.intentLock)throw Error("Command intent is locked");
+      if(f.intentLock&&risk.intent!==f.intentLock)throw Error("Command intent is locked: this request is "+f.intentLock+". Route with intent "+f.intentLock+
+        (f.intentLock==="plan"?", finish the plan, then tell the owner to send 'execute plan' as a normal message (no slash command) to implement it.":", or tell the owner to send a normal message to start a different kind of request."));
       if(f.floor){
         const rank={fast:0,standard:1,deep:2};
         if(rank[d.profile]<rank[f.floor.profile]||(f.floor.readOnly&&!d.readOnly)||
@@ -85,6 +86,8 @@ export function transition(previous,event) {
       f.discovery={summary:text(event.summary,"discovery"),
         reuse:text(f.risk.intent==="operate"?event.reuse??"not applicable":event.reuse,"reuse decision")};
       if(f.risk.intent==="operate"){
+        if(!Array.isArray(event.operations)||!event.operations.length)
+          throw Error('A Git-only request needs operations in discovered, for example operations:["branch"]. Allowed: '+operationKinds.join(", ")+".");
         const requested=[...new Set(list(event.operations,"operations"))];
         if(requested.some(x=>!operationKinds.includes(x)))throw Error("Unknown operation; use "+operationKinds.join(", "));
         f.requested=requested;f.receipts=[];f.baseline=digest(event.artifact);f.phase="operate";return f;
