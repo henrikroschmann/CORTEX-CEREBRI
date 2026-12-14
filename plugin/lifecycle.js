@@ -1,8 +1,10 @@
-import { createFlow, transition, terminal, phasePermission, describeFlow, pendingChecks } from "../core/lifecycle.js";
+import { createFlow, transition, terminal, phasePermission, describeFlow, pendingChecks, approvalToken } from "../core/lifecycle.js";
 
 // Serialize state changes within this plugin process; OpenCode owns execution.
 export function createLifecycle(ctx,{capture,hash,inspect,now=()=>new Date().toISOString()}) {
-  const leases=new Set(),pendingPrompts=new Map();
+  const leases=new Set(),pendingCommands=new Map(),admitted=new Map(),waiting=new Set();
+  // Only an actual host user message can change intent or approve a plan.
+  const approvalPhrase=text=>/^(?:approve (?:the )?plan|execute (?:the )?plan|go ahead and execute (?:the )?plan)[.!]?$/i.test(text.trim());
   let tail=Promise.resolve();
   const key=id=>"lifecycle/v1/"+id;
   function serial(fn) {
@@ -17,7 +19,8 @@ export function createLifecycle(ctx,{capture,hash,inspect,now=()=>new Date().toI
   const save=async(id,f)=>{await ctx.storage.set(key(id),f);return f;};
   const owned=async(id)=>{
     const f=await load(id);
-    if(!f||!leases.has(id))throw Error("No active workflow lease; use /cerebri or /cerebri-resume");
+    if(waiting.has(id))throw Error("Previous validation still has outstanding receipts; wait for those checks to settle before starting the new request.");
+    if(!f||!leases.has(id))throw Error("No active workflow lease; enter a new request or use /cerebri-resume to recover the same request.");
     return f;
   };
   async function session(id) {
@@ -42,28 +45,68 @@ export function createLifecycle(ctx,{capture,hash,inspect,now=()=>new Date().toI
   async function startCommand(id,workflowID,mode,promptText) {
     await root(id);
     return serial(async()=>{
-      const f=await load(id);
-      if(f&&!terminal(f.phase))throw Error("An active workflow exists; resume or cancel it first");
-      const next=createFlow(workflowID,mode);
-      await save(id,next);leases.delete(id);pendingPrompts.set(id,promptText);return next;
+      // A command prepares a request, not a workflow. A queued command must not
+      // replace the current workflow before the host promotes its user message.
+      if(pendingCommands.has(id))throw Error("A Cerebri command is awaiting prompt admission.");
+      pendingCommands.set(id,{workflowID,mode,text:promptText});
+    });
+  }
+  async function abandonCommand(id,workflowID) {
+    return serial(async()=>{
+      if(pendingCommands.get(id)?.workflowID===workflowID)pendingCommands.delete(id);
     });
   }
   async function onPrompt(event) {
     const id=event.sessionID;
     const s=await session(id).catch(()=>null);
-    if(!s||s.parentID||s.agent!=="cerebri")return;
+    if(!s||s.parentID||(s.agent&&s.agent!=="cerebri"))return;
     return serial(async()=>{
-      if(pendingPrompts.get(id)===event.prompt.text){
-        pendingPrompts.delete(id);leases.add(id);return "new";
-      }
-      pendingPrompts.delete(id);
       const f=await load(id);
-      if(!f||terminal(f.phase)){
-        await save(id,createFlow(event.messageID));leases.add(id);return "new";
+      if(f?.promptID===event.messageID)return;
+      const messages=admitted.get(id)??new Map();
+      if(messages.has(event.messageID))return;
+      const command=pendingCommands.get(id);
+      const matched=command&&command.text===event.prompt.text;
+      if(matched)pendingCommands.delete(id);
+      // Capture approval of the CURRENT pending plan only. The model cannot
+      // submit this transition and a later plan cannot inherit this consent.
+      const ownerApproval=!matched&&f?.phase==="approval"&&leases.has(id)&&
+        !waiting.has(id)&&approvalPhrase(event.prompt.text)?approvalToken(f):null;
+      messages.set(event.messageID,{mode:matched?command.mode:null,ownerApproval});
+      admitted.set(id,messages);
+    });
+  }
+  async function activatePrompt(event) {
+    const id=event.sessionID;
+    const s=await session(id).catch(()=>null);
+    if(!s||s.parentID||s.agent!=="cerebri")return null;
+    return serial(async()=>{
+      const messages=admitted.get(id);
+      if(!messages?.size)return null;
+      // The pinned primary context includes the stored user message ID.
+      // Synthetic, assistant, tool and historical messages cannot grant a lease.
+      const visible=(event.messages??[]).filter(m=>m.role==="user"&&messages.has(m.id));
+      if(!visible.length)return null;
+      const latest=visible.at(-1),request=messages.get(latest.id),f=await load(id);
+      if(f&&pendingChecks(f).length){
+        // Keep receipts matchable; deny new mutations/transitions until settled.
+        waiting.add(id);return "waiting";
       }
-      // Never silently treat new user text as approval or replace a plan.
-      await apply(id,f,{type:"pause",reason:"New user input during an active workflow; /cerebri-resume will replan"});
-      leases.delete(id);return "paused";
+      waiting.delete(id);
+      for(const m of visible)messages.delete(m.id);
+      if(!messages.size)admitted.delete(id);
+      if(request.ownerApproval){
+        if(!f||f.phase!=="approval"||!leases.has(id)||approvalToken(f)!==request.ownerApproval)
+          return "stale-approval";
+        const next=transition(f,{type:"approve",token:request.ownerApproval});
+        next.promptID=latest.id;await save(id,next);return "approved";
+      }
+      // A real new user request gets its own identity and a clean authorization
+      // and evidence state. Keep just the prior plan as advisory context.
+      const next=createFlow(latest.id,request.mode);
+      next.promptID=latest.id;
+      if(f)next.previousRequest={id:f.id,phase:f.phase,intent:f.intentLock,plan:f.plan};
+      await save(id,next);leases.add(id);return "new";
     });
   }
   async function route(input,context) {
@@ -87,8 +130,8 @@ export function createLifecycle(ctx,{capture,hash,inspect,now=()=>new Date().toI
   async function status(id) {
     return serial(async()=>{
       const f=await load(id);
-      return {...describeFlow(f),lease:leases.has(id),
-        recovery:f&&!terminal(f.phase)&&!leases.has(id)?"Use /cerebri-resume to replan; no mutation before explicit resume.":null};
+      return {...describeFlow(f),lease:leases.has(id)&&!waiting.has(id),
+        recovery:waiting.has(id)?"Previous validation receipts are outstanding; wait for them before the new request can start.":f&&!terminal(f.phase)&&!leases.has(id)?"Enter a new request, or use /cerebri-resume to recover the same request.":null};
     });
   }
   async function repositoryStatus(id) {
@@ -99,6 +142,7 @@ export function createLifecycle(ctx,{capture,hash,inspect,now=()=>new Date().toI
   }
   async function control(id,action,token) {
     await root(id);
+    if(action==="resume"&&token)throw Error("Resume recovers the same request and intent. Enter your revised request normally or use /cerebri-plan or /cerebri instead.");
     // Stop existing work before granting a fresh recovery lease.
     if(action==="resume")await ctx.session.interrupt({sessionID:id,resume:false});
     const f=await serial(async()=>{
@@ -108,15 +152,15 @@ export function createLifecycle(ctx,{capture,hash,inspect,now=()=>new Date().toI
           if(terminal(current.phase))throw Error("Terminal workflow; start a new one");
           current=transition(current,{type:"pause",reason:"Explicit recovery"});
         }
-        pendingPrompts.delete(id);
+        pendingCommands.delete(id);admitted.delete(id);waiting.delete(id);
         const next=await apply(id,current,{type:"resume"});leases.add(id);return next;
       }
       if(action==="approve"){
-        if(!leases.has(id))throw Error("Resume and replan after restart");
+        if(!leases.has(id)||waiting.has(id))throw Error("No active approval lease; recover the request before approving.");
         return apply(id,current,{type:"approve",token});
       }
       if(action==="cancel"){
-        const next=await apply(id,current,{type:"cancel"});leases.delete(id);pendingPrompts.delete(id);return next;
+        const next=await apply(id,current,{type:"cancel"});leases.delete(id);pendingCommands.delete(id);admitted.delete(id);waiting.delete(id);return next;
       }
       throw Error("Unknown owner control");
     });
@@ -199,16 +243,21 @@ export function createLifecycle(ctx,{capture,hash,inspect,now=()=>new Date().toI
   }
   async function context(event) {
     if(event.agent!=="cerebri")return;
+    const activation=await activatePrompt(event);
     const f=await status(event.sessionID);
+    if(activation==="new")event.system.push({type:"text",text:"A new owner request is active in this conversation. Classify the latest real user request, not the prior intent. Reuse relevant prior discovery and plan from cerebri_status; revise only what the owner changed. Prior plans are advisory, not inherited approval or verification."});
+    if(activation==="approved")event.system.push({type:"text",text:"The owner explicitly approved the exact pending plan in chat. Continue implementation within that plan; do not reclassify or submit a different plan."});
+    if(activation==="stale-approval")event.system.push({type:"text",text:"The owner approval referred to a different plan version. Do not treat it as approval of the current plan; present the current gate."});
     // Keep always-on context compact. Full plan/evidence is available via cerebri_status.
-    const summary={id:f.id??null,phase:f.phase,profile:f.profile??null,lease:f.lease,
+    const summary={id:f.id??null,phase:f.phase,profile:f.profile??null,intentLock:f.intentLock??null,lease:f.lease,
       scope:f.scope??null,candidate:f.candidate??null,approvalToken:f.approvalToken??null,
       outstandingChecks:f.plan?.checks.filter(c=>!f.checks.some(e=>e.id===c.id)&&!f.pendingChecks?.some(p=>p.id===c.id)).map(c=>c.id)??[],
       pendingChecks:f.pendingChecks?.map(c=>c.id)??[],validationIssue:f.validationIssue??null,
       reason:f.reason??null,verified:f.verified,recovery:f.recovery};
     if(f.phase==="validate")event.system.push({type:"text",text:"Run only outstanding planned checks. Independent checks may run together; dependent or conflicting checks must be sequential. Do not retry pending checks. Set sufficient foreground timeout for long commands (e.g. 600000 ms when appropriate)."});
     event.system.push({type:"text",text:"Managed workflow: "+JSON.stringify(summary)+
-      ". "+(["discover","plan"].includes(f.phase)?"Use native read/glob/grep, native cerebri-* skills, cerebri_knowledge category or exact topic ID, and cerebri_status with repository=true for Git status. No shell or source edits in this phase. ":"")+"Follow cerebri_route, cerebri_step and current phase. Read cerebri_status for full plan and evidence after compaction. Only the lifecycle idle gate can complete a writable task. Never claim verified from text or receipts. After failed validation, diagnose and remediate within the existing plan. Await owner approval using the displayed token."});
+      ". "+(["discover","plan"].includes(f.phase)?"Use native read/glob/grep, native cerebri-* skills, cerebri_knowledge category or exact topic ID, and cerebri_status with repository=true for Git status. No shell or source edits in this phase. ":"")+"Follow cerebri_route, cerebri_step and current phase. Read cerebri_status for full plan and evidence after compaction. Only the lifecycle idle gate can complete a writable task. Never claim verified from text or receipts. After failed validation, diagnose and remediate within the existing plan. Await owner approval using the displayed token, or an explicit chat request to approve/execute the pending plan."});
+    return activation;
   }
   async function idle(event) {
     const id=event.sessionID;
@@ -218,6 +267,10 @@ export function createLifecycle(ctx,{capture,hash,inspect,now=()=>new Date().toI
     const next=await serial(async()=>{
       const f=await load(id);
       if(!f||!leases.has(id)||terminal(f.phase)||["approval","paused"].includes(f.phase))return null;
+      if(waiting.has(id)){
+        if(pendingChecks(f).length){waiting.delete(id);leases.delete(id);admitted.delete(id);return apply(id,f,{type:"block",reason:"Host became idle with unresolved previous validation receipts; recover or start a new request."});}
+        return null; // next primary context activates the promoted request; never continue the old plan
+      }
       if(f.phase==="ready"){
         const artifact=f.candidate?await snapshot().catch(()=>null):null;
         return apply(id,f,{type:"finish",artifact,background:0,at:now()});
@@ -237,5 +290,5 @@ export function createLifecycle(ctx,{capture,hash,inspect,now=()=>new Date().toI
         await notify(id,phaseMessage(next));
     }
   }
-  return {startCommand,onPrompt,route,step,status,repositoryStatus,control,permission,before,after,review,context,idle};
+  return {startCommand,abandonCommand,onPrompt,route,step,status,repositoryStatus,control,permission,before,after,review,context,idle};
 }

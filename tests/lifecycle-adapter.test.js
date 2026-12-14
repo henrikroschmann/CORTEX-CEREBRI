@@ -14,8 +14,10 @@ function fixture(){
  const deps={capture:async()=>artifact,hash:()=>B,now:()=>"now"};
  return {ctx,deps,notices,interrupts,setArtifact:x=>artifact=x,create:()=>createLifecycle(ctx,deps)};
 }
+const visible=(messageID,text="")=>({sessionID:"root",agent:"cerebri",messages:[{role:"user",id:messageID,content:[{type:"text",text}]}],system:[]});
+async function prompt(l,event){await l.onPrompt(event);await l.context(visible(event.messageID,event.prompt.text));}
 async function setup(l,r=risk){
- await l.onPrompt({sessionID:"root",messageID:"message",prompt:{text:"fix it"}});
+ await prompt(l,{sessionID:"root",messageID:"message",prompt:{text:"fix it"}});
  await l.route(r,lead);await l.step({type:"discovered",summary:"path",reuse:"helper"},lead);await l.step(plan,lead);
 }
 async function shell(l,exitCode=0,extra={}){
@@ -37,7 +39,7 @@ test("adapter observes structured shell outputs and finishes only at idle",async
  assert.equal(x.notices.length,1);await l.idle({sessionID:"root",background:[]});assert.equal(x.notices.length,1);
 });
 test("adapter denies premature edits and unplanned validation commands",async()=>{
- const x=fixture(),l=x.create();await l.onPrompt({sessionID:"root",messageID:"m",prompt:{text:"fix"}});
+ const x=fixture(),l=x.create();await prompt(l,{sessionID:"root",messageID:"m",prompt:{text:"fix"}});
  const e={agent:"cerebri",sessionID:"root",action:"edit",resources:["src/a"],effect:"allow"};await l.permission(e);assert.equal(e.effect,"deny");
  await l.route(risk,lead);await l.step({type:"discovered",summary:"path",reuse:"helper"},lead);await l.step(plan,lead);
  await l.step({type:"candidate"},lead);
@@ -67,9 +69,12 @@ test("adapter performs feedback then revalidation and independent review",async(
  await l.idle({sessionID:"root",background:[{kind:"subagent",childSessionID:"child"}]});assert.equal((await l.status("root")).verified,false);
  await l.idle({sessionID:"root",background:[]});assert.equal((await l.status("root")).verified,true);
 });
-test("owner clarification pauses and cancellation interrupts without resuming",async()=>{
- const x=fixture(),l=x.create();await setup(l);await l.onPrompt({sessionID:"root",messageID:"clarify",prompt:{text:"different detail"}});
- assert.equal((await l.status("root")).phase,"paused");await l.control("root","cancel");assert.equal(x.interrupts.length,1);
+test("owner follow-up starts a new request and cancellation stops it",async()=>{
+ const x=fixture(),l=x.create();await setup(l);
+ await prompt(l,{sessionID:"root",messageID:"clarify",prompt:{text:"different detail"}});
+ const f=await l.status("root");assert.equal(f.id,"clarify");assert.equal(f.phase,"discover");assert.equal(f.lease,true);
+ assert.equal(f.previousRequest.id,"message");assert.equal(f.plan,null);assert.equal(f.approvalToken,null);
+ await l.control("root","cancel");assert.equal(x.interrupts.length,1);
  assert.equal(x.notices.at(-1).resume,false);await l.idle({sessionID:"root",background:[]});assert.equal((await l.status("root")).phase,"cancelled");
 });
 test("unrelated agent and existing denies remain untouched",async()=>{
@@ -80,7 +85,7 @@ test("unrelated agent and existing denies remain untouched",async()=>{
 test("command does not authorize actions before prompt admission",async()=>{
  const x=fixture(),l=x.create();await l.startCommand("root","flow","plan","request");
  await assert.rejects(l.route({...risk,intent:"plan"},lead));
- await l.onPrompt({sessionID:"root",messageID:"m",prompt:{text:"request"}});
+ await prompt(l,{sessionID:"root",messageID:"m",prompt:{text:"request"}});
  await assert.rejects(l.route(risk,lead));await l.route({...risk,intent:"plan"},lead);
 });
 test("background work prevents premature idle continuation and missing verdict blocks",async()=>{
@@ -100,7 +105,7 @@ test("manual continuation opt-out and context restore",async()=>{
 });
 
 async function validationBatch(l){
- await l.onPrompt({sessionID:"root",messageID:"message",prompt:{text:"fix it"}});
+ await prompt(l,{sessionID:"root",messageID:"message",prompt:{text:"fix it"}});
  await l.route(risk,lead);await l.step({type:"discovered",summary:"path",reuse:"helper"},lead);
  await l.step({...plan,checks:[...plan.checks,{id:"lint",command:"npm run lint"},{id:"build",command:"npm run build"}]},lead);
  await l.step({type:"candidate"},lead);
@@ -134,4 +139,70 @@ test("background and missing receipts have specific diagnostics and cannot certi
  const y=fixture(),m=y.create();await validationBatch(m);
  await m.idle({sessionID:"root",background:[{kind:"shell"}]});assert.equal((await m.status("root")).phase,"validate");
  await m.idle({sessionID:"root",background:[]});assert.match((await m.status("root")).reason,/test, lint, build/);
+});
+
+test("review to plan to implementation in one conversation does not inherit locks or evidence",async()=>{
+ const x=fixture(),l=x.create();await setup(l,{...risk,intent:"review",consequential:true});
+ await prompt(l,{sessionID:"root",messageID:"remaining",prompt:{text:"skip Jira verification but plan for the rest"}});
+ await l.route({...risk,intent:"plan",consequential:true},lead);
+ await l.step({type:"discovered",summary:"remaining work",reuse:"existing mapping"},lead);await l.step(plan,lead);
+ assert.equal((await l.status("root")).phase,"ready");
+ // Deliberately do not emit idle: the live report had an unfinished lifecycle.
+ await prompt(l,{sessionID:"root",messageID:"execute",prompt:{text:"go ahead and execute plan"}});
+ const fresh=await l.status("root");assert.equal(fresh.id,"execute");assert.equal(fresh.intentLock,null);assert.equal(fresh.previousRequest.intent,"plan");
+ assert.equal(fresh.previousRequest.plan.scope,plan.scope);assert.equal(fresh.checks.length,0);assert.equal(fresh.verified,false);
+ await l.route({...risk,consequential:true},lead);
+ await l.step({type:"discovered",summary:"reuse plan",reuse:"existing mapping"},lead);await l.step(plan,lead);
+ assert.equal((await l.status("root")).phase,"approval");
+ await prompt(l,{sessionID:"root",messageID:"consent",prompt:{text:"go ahead and execute plan"}});
+ const approved=await l.status("root");assert.equal(approved.id,"execute");assert.equal(approved.phase,"implement");
+ assert.equal(await l.context(visible("consent")),null);assert.equal((await l.status("root")).phase,"implement");
+});
+test("queued request and synthetic continuation do not replace the active workflow",async()=>{
+ const x=fixture(),l=x.create();await setup(l);
+ await l.onPrompt({sessionID:"root",messageID:"queued",prompt:{text:"plan another change"},delivery:"queue"});
+ await l.context({sessionID:"root",agent:"cerebri",messages:[{role:"user",id:"message"},{role:"user",id:"synthetic"}],system:[]});
+ assert.equal((await l.status("root")).id,"message");assert.equal((await l.status("root")).phase,"implement");
+ await l.context(visible("queued"));
+ assert.equal((await l.status("root")).id,"queued");assert.equal((await l.status("root")).phase,"discover");
+ await l.context(visible("queued"));assert.equal((await l.status("root")).id,"queued");
+});
+test("explicit read-only command can supersede an unfinished request, remains read-only",async()=>{
+ const x=fixture(),l=x.create();await setup(l);
+ await l.startCommand("root","cmd","plan","new plan");
+ await l.onPrompt({sessionID:"root",messageID:"newplan",prompt:{text:"new plan"},delivery:"queue"});
+ assert.equal((await l.status("root")).id,"message");
+ await l.context(visible("newplan"));
+ assert.equal((await l.status("root")).intentLock,"plan");
+ await assert.rejects(l.route(risk,lead));await l.route({...risk,intent:"plan"},lead);
+});
+test("approval is not transferred to a different plan version or new request",async()=>{
+ const x=fixture(),l=x.create();await setup(l,{...risk,consequential:true});
+ const oldToken=(await l.status("root")).approvalToken;
+ await l.onPrompt({sessionID:"root",messageID:"queuedApproval",prompt:{text:"approve the plan"},delivery:"queue"});
+ // Another real user message is promoted first and produces a different plan.
+ await prompt(l,{sessionID:"root",messageID:"revision",prompt:{text:"change the scope"}});
+ await l.route({...risk,consequential:true},lead);await l.step({type:"discovered",summary:"changed",reuse:"helper"},lead);await l.step({...plan,scope:"revised scope"},lead);
+ assert.notEqual((await l.status("root")).approvalToken,oldToken);
+ await l.context(visible("queuedApproval"));
+ assert.equal((await l.status("root")).phase,"approval");
+ await assert.rejects(l.control("root","approve",oldToken));
+});
+test("new visible prompt cannot unlock mutations while old validation receipts remain",async()=>{
+ const x=fixture(),l=x.create(),events=await validationBatch(l);
+ await prompt(l,{sessionID:"root",messageID:"next",prompt:{text:"plan something else"}});
+ assert.equal((await l.status("root")).lease,false);await assert.rejects(l.route({...risk,intent:"plan"},lead));
+ const edit={...lead,action:"edit",resources:["src/a"],effect:"allow"};await l.permission(edit);assert.equal(edit.effect,"deny");
+ for(const event of events)await l.after(receipt(event));
+ await l.context(visible("next"));assert.equal((await l.status("root")).id,"next");assert.equal((await l.status("root")).phase,"discover");
+});
+test("restart does not activate historical or synthetic messages, but a new real prompt does",async()=>{
+ const x=fixture(),l=x.create();await setup(l,{...risk,intent:"plan"});const recovered=x.create();
+ await recovered.context(visible("message"));assert.equal((await recovered.status("root")).lease,false);
+ await prompt(recovered,{sessionID:"root",messageID:"new",prompt:{text:"execute the plan"}});
+ assert.equal((await recovered.status("root")).id,"new");await recovered.route(risk,lead);
+});
+test("resume arguments cannot silently change intent",async()=>{
+ const x=fixture(),l=x.create();await setup(l,{...risk,intent:"plan"});
+ await assert.rejects(l.control("root","resume","change"),/same request/);
 });

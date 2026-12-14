@@ -29,7 +29,7 @@ function host(directory) {
     session:{hook,get:async({sessionID})=>({id:sessionID,agent:sessionID==="root"?selected:sessionAgents.get(sessionID),
       ...(sessionID==="root"?{}:{parentID:"root"}),location:{directory}}),
       switchAgent:async({agent})=>{selected=agent;},
-      prompt:async({sessionID,text,delivery})=>hooks.get("prompt")({sessionID,messageID:"msg1",prompt:{text},delivery}),
+      prompt:async({sessionID,text,delivery})=>{await hooks.get("prompt")({sessionID,messageID:"msg1",prompt:{text},delivery});await hooks.get("context")({sessionID,agent:selected,messages:[{role:"user",id:"msg1"}],system:[]});},
       synthetic:async x=>notices.push(x),interrupt:async()=>{}},
     command:{transform:transform({add:c=>commands.set(c.name,c)})}
   };

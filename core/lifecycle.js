@@ -24,7 +24,7 @@ const material = finding => ["blocker","major"].includes(finding.severity);
 export function createFlow(workflowID,intentLock=null) {
   id(workflowID);
   if(![null,"change","plan","review","explain"].includes(intentLock))throw Error("Invalid intent");
-  return {version:1,id:workflowID,intentLock,phase:"discover",risk:null,decision:null,floor:null,
+  return {version:1,id:workflowID,intentLock,promptID:null,previousRequest:null,phase:"discover",risk:null,decision:null,floor:null,
     discovery:null,plan:null,planVersion:0,approval:null,candidate:null,evidence:[],
     review:null,reviewChild:null,reviewLaunch:null,pendingChecks:[],validationIssue:null,remediation:[],attempts:0,
     continuations:0,idlePhase:null,idleCount:0,reason:null,lastFailure:null,verified:false,verifiedAt:null};
@@ -205,7 +205,7 @@ export function phasePermission(f,action,resources=[]) {
 }
 export function describeFlow(f) {
   if(!f)return {phase:"not-started",verified:false};
-  return {id:f.id,phase:f.phase,profile:f.decision?.profile??null,routing:f.decision,scope:f.plan?.scope??null,
+  return {id:f.id,phase:f.phase,intentLock:f.intentLock,previousRequest:f.previousRequest??null,profile:f.decision?.profile??null,routing:f.decision,scope:f.plan?.scope??null,
     plan:f.plan,approvalToken:f.phase==="approval"?approvalToken(f):null,
     candidate:f.candidate,checks:f.evidence,pendingChecks:pendingChecks(f),validationIssue:f.validationIssue??null,review:f.review,lastFailure:f.lastFailure,attempts:f.attempts,
     continuations:f.continuations,reason:f.reason,verified:f.verified,verifiedAt:f.verifiedAt,
