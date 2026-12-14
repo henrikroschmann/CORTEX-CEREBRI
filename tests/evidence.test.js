@@ -4,7 +4,7 @@ import { mkdtemp, writeFile, rm, symlink, mkdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { execFileSync } from "node:child_process";
-import { captureArtifact, hashText } from "../core/evidence.js";
+import { captureArtifact, hashText, inspectRepository } from "../core/evidence.js";
 
 test("Git fingerprint covers index, dirty, deleted and nonignored untracked content", async () => {
   const dir = await mkdtemp(join(tmpdir(), "cerebri-artifact-"));
@@ -25,4 +25,21 @@ test("Git fingerprint covers index, dirty, deleted and nonignored untracked cont
     await symlink("/etc/passwd", join(dir, "link")); await assert.rejects(captureArtifact(dir), /unsupported/);
     assert.match(hashText("example"), /^sha256:[a-f0-9]{64}$/);
   } finally { await rm(dir, { recursive: true, force: true }); }
+});
+
+test("fixed Git status reports dirty and untracked paths without mutating index", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "cerebri-status-"));
+  const git = (...args) => execFileSync("git", ["-C", dir, ...args], {stdio:"pipe"});
+  try {
+    git("init","-q");git("config","user.email","fixture@example.invalid");git("config","user.name","Fixture");
+    await writeFile(join(dir,"src.txt"),"original");git("add",".");git("commit","-qm","fixture");
+    assert.equal((await inspectRepository(dir)).clean,true);
+    await writeFile(join(dir,"src.txt"),"changed");await writeFile(join(dir,"new.txt"),"new");
+    const before = await captureArtifact(dir);
+    const result = await inspectRepository(dir);
+    assert.equal(result.available,true);assert.equal(result.clean,false);
+    assert.match(result.status,/ M src\.txt/);assert.match(result.status,/\?\? new\.txt/);
+    assert.equal(await captureArtifact(dir),before);
+    await mkdir(join(dir,"nested"));await assert.rejects(inspectRepository(join(dir,"nested")),/repository root/);
+  } finally {await rm(dir,{recursive:true,force:true});}
 });

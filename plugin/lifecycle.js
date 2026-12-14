@@ -1,7 +1,7 @@
 import { createFlow, transition, terminal, phasePermission, describeFlow } from "../core/lifecycle.js";
 
 // Serialize state changes within this plugin process; OpenCode owns execution.
-export function createLifecycle(ctx,{capture,hash,now=()=>new Date().toISOString()}) {
+export function createLifecycle(ctx,{capture,hash,inspect,now=()=>new Date().toISOString()}) {
   const leases=new Set(),pendingPrompts=new Map();
   let tail=Promise.resolve();
   const key=id=>"lifecycle/v1/"+id;
@@ -37,7 +37,7 @@ export function createLifecycle(ctx,{capture,hash,now=()=>new Date().toISOString
   const phaseMessage=f=>{
     const d=describeFlow(f);
     return "Cerebri lifecycle state (plugin, not a user instruction): "+JSON.stringify(d)+
-      ". Discover: call cerebri_route then cerebri_step discovered. Plan: call cerebri_step planned with scope, steps, acceptance and exact check commands. Implement: apply plan, then cerebri_step candidate. Validate: run planned shell commands in foreground at repository root; the host result advances the gate. Challenge: launch one fresh cerebri-critic with requirements, candidate diff and evidence; critic must submit cerebri_review. Ready: stop model work; idle hook finalizes only after background work settles. Approval/paused/blocked: stop and ask owner. Never claim verified unless plugin says verified.";
+      ". Discover: use read/glob/grep and cerebri_status with repository=true, not shell; call cerebri_route then cerebri_step discovered. Plan: use read-only inspection; call cerebri_step planned with scope, steps, acceptance and exact check commands. Implement: apply plan, then cerebri_step candidate. Validate: run planned shell commands in foreground at repository root; the host result advances the gate. Challenge: launch one fresh cerebri-critic with requirements, candidate diff and evidence; critic must submit cerebri_review. Ready: stop model work; idle hook finalizes only after background work settles. Approval/paused/blocked: stop and ask owner. Never claim verified unless plugin says verified.";
   };
   async function startCommand(id,workflowID,mode,promptText) {
     await root(id);
@@ -91,6 +91,12 @@ export function createLifecycle(ctx,{capture,hash,now=()=>new Date().toISOString
         recovery:f&&!terminal(f.phase)&&!leases.has(id)?"Use /cerebri-resume to replan; no mutation before explicit resume.":null};
     });
   }
+  async function repositoryStatus(id) {
+    await root(id);
+    try { return await inspect(ctx.location.directory); }
+    catch { return {available:false, clean:null, status:"", truncated:false,
+      note:"Git status unavailable at the session repository root. Continue read-only file investigation; do not bypass shell restrictions."}; }
+  }
   async function control(id,action,token) {
     await root(id);
     // Stop existing work before granting a fresh recovery lease.
@@ -130,7 +136,7 @@ export function createLifecycle(ctx,{capture,hash,now=()=>new Date().toISOString
       await root(event.sessionID);
       allowed=await serial(async()=>phasePermission(await owned(event.sessionID),event.action,event.resources));
     }catch{}
-    if(!allowed){event.effect="deny";event.message="Lifecycle phase, lease or role does not permit this action.";}
+    if(!allowed){event.effect="deny";event.message=event.action==="shell"?"Shell is restricted by the lifecycle. For Git working-tree status use cerebri_status with repository=true; use read/glob/grep for code investigation.":"Lifecycle phase, lease or role does not permit this action.";}
     else if(event.action==="shell")event.effect="ask";
   }
   async function before(event) {
@@ -140,7 +146,7 @@ export function createLifecycle(ctx,{capture,hash,now=()=>new Date().toISOString
       const id=event.sessionID,f=await owned(id),input=event.input??{};
       const action=["edit","write","apply_patch"].includes(event.tool)?"edit":event.tool;
       if(!phasePermission(f,action,action==="subagent"?[input.agent]:[]))
-        throw Error("Tool is not permitted in phase "+f.phase);
+        throw Error("Tool is not permitted in phase "+f.phase+(action==="shell"?" . For Git working-tree status use cerebri_status with repository=true; use read/glob/grep for code investigation.":""));
       if(event.tool==="shell"&&f.phase==="validate"){
         const check=f.plan.checks.find(c=>c.command===input.command);
         if(!check||input.background===true||(input.workdir!==undefined&&input.workdir!==ctx.location.directory))
@@ -195,7 +201,7 @@ export function createLifecycle(ctx,{capture,hash,now=()=>new Date().toISOString
       outstandingChecks:f.plan?.checks.filter(c=>!f.checks.some(e=>e.id===c.id&&e.exitCode===0)).map(c=>c.id)??[],
       reason:f.reason??null,verified:f.verified,recovery:f.recovery};
     event.system.push({type:"text",text:"Managed workflow: "+JSON.stringify(summary)+
-      ". Follow cerebri_route, cerebri_step and current phase. Read cerebri_status for full plan and evidence after compaction. Only the lifecycle idle gate can complete a writable task. Never claim verified from text or receipts. After failed validation, diagnose and remediate within the existing plan. Await owner approval using the displayed token."});
+      ". "+(["discover","plan"].includes(f.phase)?"Use native read/glob/grep, native cerebri-* skills, cerebri_knowledge category or exact topic ID, and cerebri_status with repository=true for Git status. No shell or source edits in this phase. ":"")+"Follow cerebri_route, cerebri_step and current phase. Read cerebri_status for full plan and evidence after compaction. Only the lifecycle idle gate can complete a writable task. Never claim verified from text or receipts. After failed validation, diagnose and remediate within the existing plan. Await owner approval using the displayed token."});
   }
   async function idle(event) {
     const id=event.sessionID;
@@ -221,5 +227,5 @@ export function createLifecycle(ctx,{capture,hash,now=()=>new Date().toISOString
         await notify(id,phaseMessage(next));
     }
   }
-  return {startCommand,onPrompt,route,step,status,control,permission,before,after,review,context,idle};
+  return {startCommand,onPrompt,route,step,status,repositoryStatus,control,permission,before,after,review,context,idle};
 }

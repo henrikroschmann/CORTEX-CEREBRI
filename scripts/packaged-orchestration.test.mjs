@@ -64,6 +64,13 @@ test("installed plugin: discovery, plan, real failed check, correction, critic r
     await h.commands.get("cerebri").execute({sessionID:"root",prompt:{text:"Correct value"},delivery:"queue"});
     assert.equal((await status()).phase,"discover");
     assert.equal(await permitted("edit",["value.txt"]),"deny");
+    const inspected=await call("cerebri_status",{repository:true});
+    assert.equal(inspected.repository.available,true);
+    assert.equal(inspected.repository.clean,true);
+    assert.equal(inspected.workflow.phase,"discover");
+    const menu=await h.tools.get("cerebri_knowledge").execute({topic:"design"},lead);
+    assert.match(menu.content,/design\/module-depth/);
+    assert.match(menu.content,/design\/competing-designs/);
     await call("cerebri_route",risk);
     const knowledge=await h.tools.get("cerebri_knowledge").execute({topic:"design/module-depth"},lead);
     assert.match(knowledge.content,/deletion test/i);

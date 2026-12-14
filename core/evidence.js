@@ -19,10 +19,27 @@ async function git(root, args) {
   });
   return stdout;
 }
-export async function captureArtifact(directory) {
+async function repositoryRoot(directory) {
   const root = await realpath(directory);
   const top = await realpath(utf8.decode(await git(root, ["rev-parse", "--show-toplevel"])).trimEnd());
   if (root !== top) throw Error("Lifecycle requires the session at the Git repository root");
+  return root;
+}
+
+// Fixed Git invocation, never an agent-provided command or path.
+// Disable fsmonitor and optional index writes; avoid nested submodule inspection.
+export async function inspectRepository(directory) {
+  const root = await repositoryRoot(directory);
+  const raw = utf8.decode(await git(root, [
+    "-c", "core.fsmonitor=false", "-c", "core.untrackedCache=false", "-c", "core.quotePath=true",
+    "status", "--porcelain=v1", "--untracked-files=normal", "--ignore-submodules=dirty"
+  ]));
+  const limit = 16000;
+  return {available:true, clean:raw.length===0, status:raw.slice(0,limit), truncated:raw.length>limit,
+    note:"Repository status only; ignored files and nested submodule working-tree changes are excluded. Not validation evidence."};
+}
+export async function captureArtifact(directory) {
+  const root = await repositoryRoot(directory);
   const head = await git(root, ["rev-parse", "--verify", "HEAD"]);
   const index = await git(root, ["ls-files", "--stage", "-z"]);
   const names = await git(root, ["ls-files", "--cached", "--others", "--exclude-standard", "-z"]);
