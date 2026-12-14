@@ -53,6 +53,12 @@ test("git operations refuse flags, stray paths, secrets, unexpected staging and 
   await assert.rejects(prepareOperation(dir,{action:"stage",paths:["prod.env"]}),/environment file/);
   await assert.rejects(prepareOperation(dir,{action:"push",force:true}),/does not apply/);
   await operate(dir,{action:"branch",name:"feature/x"});
+  // A hook that filters by glob must still see its files.
+  const hook=join(dir,".git","hooks","pre-commit");
+  await writeFile(hook,"#!/bin/sh\ngit diff --cached --name-only -- '*.js' | grep -q . && exit 1\nexit 0\n",{mode:0o755});
+  await writeFile(join(dir,"b.js"),"bad\n");await operate(dir,{action:"stage",paths:["b.js"]});
+  await assert.rejects(operate(dir,{action:"commit",message:"m",paths:["b.js"]}),/commit failed/);
+  git("reset","-q","b.js");await rm(join(dir,"b.js"));await rm(hook);
   await operate(dir,{action:"stage",paths:["a.txt"]});
   git("add","notes.md");
   await assert.rejects(prepareOperation(dir,{action:"commit",message:"m",paths:["a.txt"]}),/Staged files differ/);

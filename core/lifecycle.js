@@ -93,13 +93,18 @@ export function transition(previous,event) {
     case "operationResult":
       requirePhase(f,"operate");
       if(!f.requested.includes(event.action))throw Error("Operation is outside this request: "+event.action);
-      f.receipts=f.receipts.concat({action:event.action,ok:event.ok===true,detail:String(event.detail).slice(0,500)}).slice(-30);
+      // Latest outcome per action, in the order they happened.
+      f.receipts=f.receipts.filter(r=>r.action!==event.action).concat({action:event.action,ok:event.ok===true,
+        declined:event.declined===true,detail:String(event.detail).slice(0,500)});
       return f;
     case "operated":
       requirePhase(f,"operate");
       // Completion rests on observed results, not on the model's report.
       const missing=f.requested.filter(a=>!f.receipts.some(r=>r.action===a&&r.ok));
       if(missing.length)throw Error("No successful result for: "+missing.join(", ")+". Run it with cerebri_git, or submit block.");
+      const at=action=>f.receipts.findIndex(r=>r.action===action);
+      if(f.requested.includes("push")&&f.requested.includes("commit")&&at("push")<at("commit"))
+        throw Error("The latest commit is not pushed. Push again, or submit block.");
       f.operation=text(event.summary,"operation summary");
       if(event.artifact!==f.baseline)return block(f,"Working-tree content changed during operations; files written inside the repository count. Inspect git status.");
       f.phase="ready";return f;

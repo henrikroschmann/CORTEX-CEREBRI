@@ -150,11 +150,13 @@ export function createLifecycle(ctx,{capture,content,hash,inspect,prepare,now=()
       return describeFlow(await apply(context.sessionID,f,event));
     });
   }
-  // One Git operation at a time. The state lock is not held while the owner decides.
-  let operations=Promise.resolve();
+  // One Git operation at a time per session. The state lock is not held while the owner decides.
+  const queues=new Map();
   function operate(input,context) {
-    const result=operations.then(()=>performOperation(input,context));
-    operations=result.catch(()=>{});return result;
+    const id=context.sessionID;
+    const result=(queues.get(id)??Promise.resolve()).then(()=>performOperation(input,context));
+    const settled=result.catch(()=>{}).then(()=>{if(queues.get(id)===settled)queues.delete(id);});
+    queues.set(id,settled);return result;
   }
   async function performOperation(input,context) {
     const id=context.sessionID;
@@ -166,16 +168,20 @@ export function createLifecycle(ctx,{capture,content,hash,inspect,prepare,now=()
       return f;
     };
     const workflow=(await current()).id;
-    const record=(ok,detail)=>serial(async()=>{
+    const record=(ok,detail,declined=false)=>serial(async()=>{
       const f=await load(id);
-      if(f?.id===workflow&&f.phase==="operate")await apply(id,f,{type:"operationResult",action:input.action,ok,detail});
+      if(f?.id===workflow&&f.phase==="operate")await apply(id,f,{type:"operationResult",action:input.action,ok,detail,declined});
     });
     let operation;
     try{operation=await prepare(ctx.location.directory,input);}
     catch(e){await record(false,e.message);throw e;}
-    // Rejection throws here; let the host end the step.
-    await ctx.permission.assert({sessionID:id,agent:context.agent,action:"cerebri_git",resources:[operation.summary],
-      source:{type:"tool",messageID:context.messageID,id:context.id}});
+    try{
+      await ctx.permission.assert({sessionID:id,agent:context.agent,action:"cerebri_git",resources:[operation.summary],
+        source:{type:"tool",messageID:context.messageID,id:context.id}});
+    }catch(e){
+      // Rethrown unchanged so the host can end the step.
+      await record(false,"Owner declined",true);throw e;
+    }
     if((await current()).id!==workflow)throw Error("The request changed while awaiting approval");
     let detail;
     try{detail=await operation.execute();}
@@ -342,6 +348,8 @@ export function createLifecycle(ctx,{capture,content,hash,inspect,prepare,now=()
         if(pendingChecks(f).length){waiting.delete(id);admitted.delete(id);return apply(id,f,{type:"block",reason:"Host became idle with unresolved previous validation receipts; recover or start a new request."});}
         return null; // next primary context activates the promoted request; never continue the old plan
       }
+      const declined=f.phase==="operate"&&f.receipts?.find(r=>r.declined);
+      if(declined)return apply(id,f,{type:"block",reason:"Owner declined "+declined.action+"; ask again if it is still wanted."});
       if(f.phase==="ready"){
         const artifact=f.risk?.intent==="operate"?await workingTree().catch(()=>null):
           f.candidate?await snapshot().catch(()=>null):null;
@@ -356,7 +364,7 @@ export function createLifecycle(ctx,{capture,content,hash,inspect,prepare,now=()
       if(ctx.options?.autoContinue===false)return null;
       return apply(id,f,{type:"idle",background:0});
     });
-    if(next){
+    if(next&&!(next.phase==="blocked"&&next.receipts?.some(r=>r.declined))){
       const current=await status(id);
       if(current.id===next.id&&current.phase===next.phase&&current.continuations===next.continuations&&current.lease)
         await notify(id,phaseMessage(next));

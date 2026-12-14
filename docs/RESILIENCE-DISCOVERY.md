@@ -110,3 +110,9 @@ Replaces the earlier `operate` design (native `ask` on arbitrary shell, completi
 
 Not exercised: an interactive approval prompt, and `pr` against a real host.
 
+## Review of the enforced operations
+
+An AI review of the branch (not a human review) reported four defects to fix before merge and six minor ones. All were addressed; the testable ones were reproduced by failing tests first. The four: commit hooks inherited literal pathspecs and could pass without checking files; the pull request body was not shown at approval; a workflow could complete after its last commit or push failed; and a remote default branch not named `main` or `master` could be pushed.
+
+A declined operation triggered continuation prompts before the fix and none after (native, scripted model). Interactive rejection was not exercised.
+

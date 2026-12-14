@@ -5,7 +5,8 @@ import { promisify } from "node:util";
 
 const run = promisify(execFile);
 export const operationKinds = Object.freeze(["branch", "stage", "commit", "push", "pr"]);
-const secretFile = /(^|\/)(\.env(\..*)?|[^/]*\.env(\..*)?)$/i;
+const secretFile = /(^|\/)[^/]*\.env(\..*)?$/i;
+const templateFile = /\.env\.(example|sample|template)$/i;
 const redirects = ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_OBJECT_DIRECTORY", "GIT_NAMESPACE"];
 
 async function exec(root, file, args) {
@@ -16,10 +17,12 @@ async function exec(root, file, args) {
     return { stdout, stderr };
   } catch (e) {
     if (e.code === "ENOENT") throw Error(file + " is not installed");
-    throw Error((file + " " + args.find(x => !x.startsWith("-")) + " failed: " + (e.stderr || e.message)).slice(0, 1500));
+    throw Error((file + " " + args.find((x, i) => !x.startsWith("-") && args[i - 1] !== "-c") + " failed: " + (e.stderr || e.message)).slice(0, 1500));
   }
 }
-const git = async (root, ...args) => (await exec(root, "git", ["--literal-pathspecs", ...args])).stdout;
+const git = async (root, ...args) => (await exec(root, "git", args)).stdout;
+// For calls made before approval: no repository-configured monitor may run.
+const read = (root, ...args) => git(root, "-c", "core.fsmonitor=false", ...args);
 const names = out => out.split("\0").filter(Boolean);
 
 function line(value, label, max) {
@@ -30,11 +33,11 @@ function line(value, label, max) {
 function files(value) {
   if (!Array.isArray(value) || !value.length || value.length > 200) throw Error("paths must list 1-200 files");
   const list = value.map(p => line(p, "path", 1000));
-  const secret = list.find(p => secretFile.test(p));
+  const secret = list.find(p => secretFile.test(p) && !templateFile.test(p));
   if (secret) throw Error("Refusing to publish an environment file: " + secret);
   return [...new Set(list)];
 }
-const staged = async root => names(await git(root, "diff", "--cached", "--name-only", "--no-renames", "-z"));
+const staged = async root => names(await read(root, "diff", "--cached", "--name-only", "--no-renames", "-z"));
 async function branchName(root) {
   const out = await git(root, "symbolic-ref", "--quiet", "--short", "HEAD").catch(() => "");
   if (!out.trim()) throw Error("HEAD is detached");
@@ -46,6 +49,13 @@ async function publishable(root, remote) {
   if (["main", "master", head.trim().slice(remote.length + 1)].includes(branch))
     throw Error("Refusing to publish the default branch " + branch + "; create a branch, or push it yourself.");
   return branch;
+}
+
+// The local origin/HEAD is often unset, so ask the remote. Runs after approval
+// because reaching a remote can execute configured transport commands.
+async function assertNotRemoteDefault(root, remote, branch) {
+  const head = /^ref: refs\/heads\/(\S+)\tHEAD$/m.exec(await git(root, "ls-remote", "--symref", remote, "HEAD"));
+  if (head?.[1] === branch) throw Error("Refusing to publish the remote's default branch " + branch);
 }
 
 // Validates input and returns the exact action shown to the owner for approval.
@@ -65,12 +75,15 @@ export async function prepareOperation(root, input) {
     case "stage": {
       only("paths");
       const paths = files(input.paths);
-      const changed = new Set(names(await git(root, "status", "--porcelain=v1", "-z", "--no-renames", "--untracked-files=all"))
-        .map(entry => entry.slice(3)));
-      const unknown = paths.find(p => !changed.has(p));
+      const entries = names(await read(root, "status", "--porcelain=v1", "-z", "--no-renames", "--untracked-files=all"));
+      const codes = path => entries.filter(e => e.slice(3) === path).map(e => e.slice(0, 2));
+      const unknown = paths.find(p => !codes(p).length);
       if (unknown) throw Error("Not a changed file: " + unknown);
+      // A staged deletion has nothing left for git add to match.
+      const pending = paths.filter(p => !codes(p).every(c => c === "D "));
       return { summary: "git add " + paths.join(" "), execute: async () => {
-        await git(root, "add", "--", ...paths);
+        // Literal only here: git would pass the setting on to commit and push hooks.
+        if (pending.length) await git(root, "--literal-pathspecs", "add", "--", ...pending);
         return "staged: " + (await staged(root)).join(", ");
       } };
     }
@@ -98,6 +111,7 @@ export async function prepareOperation(root, input) {
       // Explicit refspec and no force flag: a non-fast-forward is rejected.
       return { summary: "push " + branch + " to " + remote + " (" + url.replace(/\/\/[^/@]*@/, "//") + ")", execute: async () => {
         if (await branchName(root) !== branch) throw Error("Branch changed while awaiting approval");
+        await assertNotRemoteDefault(root, remote, branch);
         await git(root, "push", "--set-upstream", remote, ref + ":" + ref);
         return "pushed " + branch;
       } };
@@ -105,10 +119,13 @@ export async function prepareOperation(root, input) {
     case "pr": {
       only("title", "body", "base");
       const title = line(input.title, "title", 300), base = line(input.base, "base branch", 200);
-      const body = input.body === undefined ? "" : String(input.body).slice(0, 20000);
+      const body = input.body ?? "";
+      if (typeof body !== "string" || body.length > 20000 || body.includes("\0")) throw Error("Invalid body");
       const branch = await publishable(root, "origin");
-      return { summary: "open pull request " + branch + " -> " + base + ": " + title, execute: async () =>
-        (await exec(root, "gh", ["pr", "create", "--head", branch, "--base", base, "--title", title, "--body", body])).stdout.trim().slice(0, 500) };
+      return { summary: "open pull request " + branch + " -> " + base + ": " + title + "\n\n" + body, execute: async () => {
+        await assertNotRemoteDefault(root, "origin", branch);
+        return (await exec(root, "gh", ["pr", "create", "--head", branch, "--base", base, "--title", title, "--body", body])).stdout.trim().slice(0, 500);
+      } };
     }
     default: throw Error("Unknown operation");
   }
