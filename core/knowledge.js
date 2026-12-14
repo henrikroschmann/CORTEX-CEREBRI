@@ -98,10 +98,20 @@ export async function loadKnowledge(readText) {
 export function knowledgeFor(entries, agent, input) {
   if (!Object.hasOwn(roles, agent)) throw new Error("Cerebri role required.");
   if (!input || typeof input !== "object" || Array.isArray(input) ||
-      Object.keys(input).length !== 1 || typeof input.topic !== "string" ||
-      !Object.hasOwn(entries, input.topic))
-    throw new Error("Unknown knowledge topic; use an exact ID listed in your skill.");
-  const topic = entries[input.topic];
+      Object.keys(input).length !== 1 || typeof input.topic !== "string")
+    throw new Error("Provide one knowledge category or exact topic ID.");
+  const category = input.topic;
+  if (knowledgeCatalog.some(t => t.skill === category)) {
+    if (!roles[agent].skills.includes(category))
+      throw new Error("Knowledge category is outside this role's skill permissions.");
+    const topics = knowledgeCatalog.filter(t => t.skill === category && Object.hasOwn(entries, t.id));
+    return {content: "Choose one relevant reference from " + category + ":\n" +
+      topics.map(t => "- " + t.id + " — " + t.description).join("\n") +
+      "\nCall cerebri_knowledge again with the exact reference ID. For the core methodology use native skill cerebri-" + category + "."};
+  }
+  if (!Object.hasOwn(entries, category))
+    throw new Error("Unknown knowledge topic. Available categories: " + roles[agent].skills.join(", ") + ". Use a category to list its reference IDs.");
+  const topic = entries[category];
   if (!roles[agent].skills.includes(topic.skill))
     throw new Error("Knowledge topic is outside this role's skill permissions.");
   return topic;

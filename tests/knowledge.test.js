@@ -54,3 +54,14 @@ test("retrieval returns one reference without injecting references into role pro
     for (const entry of Object.values(entries))
       assert.ok(!role.instructions.includes(entry.content));
 });
+
+test("category lookup lists only references without injecting bodies; respects role permissions", () => {
+  const menu = knowledgeFor(entries, "cerebri", {topic:"design"}).content;
+  assert.match(menu, /design\/module-depth/);
+  assert.match(menu, /design\/competing-designs/);
+  assert.match(menu, /cerebri-design/);
+  assert.ok(!menu.includes(entries["design/module-depth"].content));
+  assert.ok(!menu.includes("implement/test-driven-change"));
+  assert.throws(() => knowledgeFor(entries, "cerebri-critic", {topic:"design"}), /outside/);
+  assert.throws(() => knowledgeFor(entries, "cerebri", {topic:"design/unknown"}), /Available categories/);
+});

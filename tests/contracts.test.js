@@ -29,7 +29,7 @@ async function contractTests(){
   const ctx={options,location:{directory:"/fixture"},storage:{get:async k=>storage.get(k),set:async(k,v)=>storage.set(k,JSON.parse(JSON.stringify(v)))},agent:{transform:async f=>{f({get:id=>agents.get(id),update:(id,g)=>{const a={id};g(a);agents.set(id,a)},default:id=>calls.push(["default",id])});return reg("agents")}},skill:{transform:async f=>{f({get:id=>skills.get(id),add:s=>skills.set(s.id,s)});return reg("skills")}},tool:{transform:async f=>{f({get:id=>tools.get(id),add:t=>tools.set(t.name,t)});return reg("tools")},hook:async(n,f)=>{hooks[n]=f;return reg(n)}},permission:{hook:async(n,f)=>{hooks[n]=f;return reg(n)}},session:{hook:async(n,f)=>{hooks[n]=f;return reg(n)},get:async({sessionID})=>({id:sessionID,agent:"cerebri",location:{directory:"/fixture"}}),switchAgent:async x=>calls.push(["switch",x]),prompt:async x=>calls.push(["prompt",x]),synthetic:async x=>calls.push(["synthetic",x]),interrupt:async()=>{}},command:{transform:async f=>{f({add:c=>commands.set(c.name,c)});return reg("commands")}}};
   return {ctx,agents,skills,tools,commands,hooks,calls,disposed};
  }
- const deps={capture:async()=>"sha256:"+"a".repeat(64),hash:()=>"sha256:"+"b".repeat(64),newID:()=>"workflow"};
+ const deps={capture:async()=>"sha256:"+"a".repeat(64),hash:()=>"sha256:"+"b".repeat(64),newID:()=>"workflow",inspect:async path=>({available:true,clean:false,status:" M src/a\n",path})};
  const knowledge=await loadKnowledge(async path=>"Fixture knowledge for "+path);
  const entries=catalog.map(({id,description})=>({id:"cerebri-"+id,name:"cerebri-"+id,description,content:"fixture skill body",path:"/fixture/"+id+"/SKILL.md",autoinvoke:false}));
  await run("native registration, models, default opt-in and cleanup",async()=>{const m=mock({defaultAgent:true,models:{"cerebri-critic":"p/m#high"}});const cleanup=await setupCerebri(m.ctx,entries,x=>({parsed:x}),knowledge,deps);assert(m.agents.size===5&&m.skills.size===8&&m.tools.size===5&&m.commands.size===8,"counts");assert(m.agents.get("cerebri-critic").mode==="subagent"&&m.agents.get("cerebri-critic").model.parsed==="p/m#high"&&m.calls[0][1]==="cerebri","agent config");await cleanup();assert(m.disposed.length===10,"cleanup count");await cleanup();assert(m.disposed.length===10,"idempotence")});
@@ -38,6 +38,24 @@ async function contractTests(){
  await run("invalid model configuration rejected before registration",async()=>{const m=mock({models:{build:"x/y"}});let rejected=false;try{await setupCerebri(m.ctx,entries,x=>x,knowledge,deps)}catch{rejected=true}assert(rejected&&m.agents.size===0,"bad options")});
  await run("knowledge tool retrieves one allowed topic and rejects other roles",async()=>{const m=mock();await setupCerebri(m.ctx,entries,x=>x,knowledge,deps);const tool=m.tools.get("cerebri_knowledge");const result=await tool.execute({topic:"challenge/structural-simplification"},{agent:"cerebri-critic"});assert(result.content.includes("skills/challenge/references/structural-simplification.md"),"allowed topic");let denied=0;for(const [agent,topic] of [["cerebri-critic","implement/test-driven-change"],["build","challenge/structural-simplification"],["cerebri","../../secret"]]){try{await tool.execute({topic},{agent})}catch{denied++}}assert(denied===3,"denied");});
  await run("knowledge permission and explicit denials",()=>{const s=makeState();for(const id of ["cerebri","cerebri-critic","cerebri-implementer"]){const e={agent:id,action:"cerebri_knowledge",resources:["*"],effect:"allow"};checkPermission(e,s);assert(e.effect==="allow","knowledge access");e.effect="deny";checkPermission(e,s);assert(e.effect==="deny","explicit deny");}});
+ await run("read-only planning always includes plan skill",()=>{const r=classify({...base,intent:"plan"});assert(r.skills.includes("plan"),"fast plan skill");});
+ await run("discovery tools are discoverable and read-only",async()=>{
+   const m=mock();await setupCerebri(m.ctx,entries,x=>x,knowledge,deps);
+   const context={agent:"cerebri",sessionID:"s"};
+   await m.hooks.prompt({sessionID:"s",messageID:"m",prompt:{text:"plan"}});
+   await m.tools.get("cerebri_route").execute({...base,intent:"plan"},context);
+   const status=async input=>JSON.parse((await m.tools.get("cerebri_status").execute(input,context)).content);
+   assert(!(await status({})).repository,"status opt-in");
+   const result=await status({repository:true});
+   assert(result.repository.available&&result.repository.path==="/fixture"&&result.workflow.phase==="discover","read-only repo status");
+   const menu=await m.tools.get("cerebri_knowledge").execute({topic:"design"},context);
+   assert(menu.content.includes("design/module-depth")&&menu.content.includes("design/competing-designs"),"category menu");
+   const before={...context,tool:"shell",input:{command:"git status --short"}};
+   let rejected=0;try{await m.hooks["execute.before"](before)}catch(e){if(String(e).includes("repository=true"))rejected++;}
+   try{await status({repository:true,path:"/other"})}catch{rejected++;}
+   assert(rejected===2,"shell and arbitrary path stay denied");
+   assert((await status({})).workflow.phase==="discover","inspection not a phase transition");
+ });
  return results;
 }
 for (const result of await contractTests()) test(result.name, () => assert.equal(result.pass, true, result.error));
