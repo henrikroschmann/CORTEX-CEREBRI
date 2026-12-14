@@ -1,5 +1,7 @@
 # Sidebar (Operation Cerebellum)
 
+> **0.2 target:** keep the existing native sidebar, slot, packaging and view/model separation. Replace managed lifecycle data with native session/model/team/run facts and explicitly advisory progress, never a gate. See [Operation Simplification](OPERATION-SIMPLIFICATION.md#keep-operation-cerebellum-native-tui). Existing alpha behavior below is not yet migrated. Approval, rollback and reassignment RPC controls are out of scope; use native controls.
+
 A read-only Cerebri section in the OpenCode sidebar. Phases 1 and 2 of the brief; controls wait for owner review.
 
 ## Install
@@ -63,6 +65,4 @@ Not verified: Windows, a narrow terminal, switching sessions, reconnecting, a ru
 
 1. Try it on Windows in real use; adjust what is shown.
 2. `/cerebri-status` detail in a `session.panel`, still read-only.
-3. Controls, starting with approve and cancel. These need an answer first: the RPC caller is not proven to be a person, so RPC access alone must not authorize anything. Requests would carry `workflowID` and `revision` and be refused when stale.
-
-Model reassignment and phase rollback are not planned until the gates themselves stop trapping requests.
+3. **Superseded by ADR 0005.** The proposed approval and cancellation RPC controls are retired. Use OpenCode for these actions. Keep the sidebar read-only.

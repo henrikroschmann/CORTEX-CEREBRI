@@ -1,6 +1,6 @@
 # 0004 — Native read-only sidebar
 
-Status: proposed, awaiting owner review.
+Status: native read-only sidebar implemented in PR #11; owner confirmed retention on 2026-12-14. [ADR 0005](0005-engineering-intelligence-not-runtime.md) amends the lifecycle-backed state source for 0.2. Preserve the native UI and presentation separation; replace lifecycle state with native facts/advisory progress. The original decision below documents alpha behavior.
 
 ## Context
 

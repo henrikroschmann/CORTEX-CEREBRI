@@ -4,6 +4,8 @@
 
 *Think deeper. Build less. Prove more.*
 
+> **Next direction — Operation Simplification (0.2, not implemented):** retire the mandatory lifecycle and executable workflow policy; OpenCode owns execution. Preserve the native TUI sidebar as read-only host facts/advisory progress. See [ADR 0005](docs/adr/0005-engineering-intelligence-not-runtime.md) and [implementation contract](docs/OPERATION-SIMPLIFICATION.md). The alpha implementation described below is historical/current installed behavior, not the target architecture. Alpha.3 feature development is frozen; not recommended for professional use pending qualification.
+
 Cerebri is an original, risk-adaptive engineering methodology implemented as a native OpenCode V2 plugin. It combines repository discovery, architectural reasoning, reuse-first simplicity, disciplined implementation, empirical verification and independent review under one managed lifecycle. It is not a Superpowers wrapper or another agent runtime.
 
 **Status:** `0.1.0-alpha.3.8` — managed lifecycle alpha, confirmed Git operations, stable request prefix for model caching, with versioned GitHub Packages distribution. Experimental; publication requires a successful release workflow. The previous alpha.3 build passed its full Node suite and packaged orchestration smoke on GitHub Actions. Live OpenCode host qualification, the frozen evaluation baseline and comparative evidence are still outstanding. See [CI evidence](docs/CI.md).

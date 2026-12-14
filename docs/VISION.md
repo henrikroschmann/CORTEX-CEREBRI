@@ -3,7 +3,7 @@
 **Cortex Cerebri — Engineering intelligence for coding agents.**  
 Think deeper. Build less. Prove more.
 
-Current direction, 2026-12-13. The original overlay proposal is superseded by [ADR 0002](adr/0002-original-native-plugin.md); [ADR 0003](adr/0003-managed-lifecycle.md) governs managed execution. Historical Genesis and evaluation records remain evidence of earlier decisions, not runtime descriptions.
+Current target direction, 2026-12-14: [ADR 0005](adr/0005-engineering-intelligence-not-runtime.md) supersedes managed execution in ADR 0003. OpenCode owns execution; Cerebri owns engineering intelligence. The existing alpha is unchanged pending implementation of [Operation Simplification](OPERATION-SIMPLIFICATION.md). Historical records remain evidence of earlier decisions.
 
 ## Problem and audience
 
@@ -11,15 +11,15 @@ Coding agents can implement quickly while misinterpreting intent, reinventing fu
 
 ## Mission
 
-Own a cohesive, risk-adaptive methodology and original engineering knowledge. Discover → Plan → Implement → Validate → Challenge → Deliver; material failures return to bounded remediation. The eight core skills and conditional references synthesize mechanisms from Matt Pocock, Ponytail, Superpowers, Pstack and Thermos. None controls the runtime. One deterministic lifecycle governs transitions; OpenCode owns execution mechanics.
+Own a cohesive, risk-adaptive methodology and original engineering knowledge. Discover → Plan → Implement → Validate → Challenge → Deliver; material failures return to bounded remediation. The eight core skills and conditional references synthesize mechanisms from Matt Pocock, Ponytail, Superpowers, Pstack and Thermos. These are adaptive reasoning strategies, not enforced phases. OpenCode owns the execution runtime, permissions and recovery.
 
 ## Intended experience
 
-Select Cerebri or invoke /cerebri with a goal. One lead investigates existing mechanisms, plans proportionately, implements, gathers evidence and seeks independent review for substantive work. Consequential decisions remain with the owner. Native status, approve, resume and cancel commands support the workflow. The current alpha implements these interfaces with one writer; actual host behavior still needs qualification.
+Select Cerebri or invoke /cerebri with a goal. One lead investigates existing mechanisms, plans proportionately, implements, gathers evidence and seeks independent review for substantive work. Consequential decisions remain with the owner. Native OpenCode controls support the workflow. Preserve the recently delivered TUI sidebar for lead, specialist and advisory progress visibility; never require a second approval or make display state an execution authority. The new candidate remains unimplemented and unqualified.
 
 ## Scope and non-goals
 
-OpenCode first, portable core where useful. Original skills, role contracts, risk classifier, lifecycle, evidence and thin native adapter. No upstream workflow dependency, forked host, external scheduler, new model client, vector database, permanent squad, automatic self-modification, shipping or deployment. Optional model routing is separate from methodology evaluation. Personal use first, public distribution only when proven and authorized.
+OpenCode first, portable core where useful. Original skills, agent instructions, adaptive reasoning, evidence guidance and a thin native integration including the read-only sidebar. No upstream workflow dependency, forked host, external scheduler, new model client, vector database, permanent squad, automatic self-modification, shipping or deployment. Optional model routing is separate from methodology evaluation. Personal use first, public distribution only when proven and authorized.
 
 ## Success
 
