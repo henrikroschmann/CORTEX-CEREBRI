@@ -54,6 +54,24 @@ Inspect the pinned SDK before selecting a progress source. Do not add a mandator
 
 Keep native agent switching and cancellation available; do not implement phase rollback, forced reassignment, or approval RPC in this delivery. Any future controls must invoke proven native host actions, preserve authorization and be separately evaluated. Do not remove the sidebar merely to simplify the server.
 
+## Required migration checks
+
+- Preserve the native permission boundary when removing executable policy. Deny by default. Only the lead may edit and request shell execution. Git runs through the same native shell authorization, including commits and pushes. A plan decision grants no shell permission. Keep sensitive environment file reads and external directories denied. Specialists receive only read, glob, grep and relevant skill access. Test effective permissions and denial on the installed host. Never treat prompts, path filters or agent roles as a sandbox.
+- Remove calls to the retired knowledge tool from every skill. Discover all eight distinct native skill IDs through a clean installed package. Load each and verify both corresponding reference bodies, sixteen distinct files in total, without granting external directory access. Fail on missing, duplicate or stale content.
+- Preserve the read-only sidebar. The earlier proposal for approval and cancellation over RPC is superseded. Display native activity and leave unknown outcomes unknown.
+
+## Priority regression journey
+
+Run this practical regression independently of M1.3. Use a disposable Git repository with unrelated dirty work, a real pinned OpenCode installation, a packed candidate and an actual Plannotator integration. Record versions, configuration, session and agent changes, decisions, tool results, diff and final commit.
+
+1. Resume an existing engineering task and investigate the requested change.
+2. Submit one scoped plan to Plannotator and approve it through the real review interface. Exercise Inbox delivery separately when using Inbox.
+3. Implement that scope in the same session and run native tests with the required permissions.
+4. Give an independent critic the actual diff, requirements and test evidence. Wait for its findings before requesting a commit. Address material issues and recheck affected behavior.
+5. Obtain native authorization for the scoped commit and report the resulting commit, tests, findings and limits. Repeat with a denial and verify the denied action never runs.
+
+Fail on duplicate approval, forced agent change, lifecycle error, scope loss, needless replanning or authorization bypass. Distinguish scripted transport checks from independent judgment. Record partial results honestly. Correcting execution failures and running practical checks can proceed while comparative evaluation remains blocked.
+
 ## Deliveries
 
 1. **Minimal candidate:** capture reproducible baseline; delete control-plane code and stale configuration, migrate useful guidance, retain/refactor TUI, update docs, package inventory and tests. Report before/after executable source LOC, dependencies, registered tools/hooks and package size. Expect materially smaller runtime; justify retained executable surfaces.
