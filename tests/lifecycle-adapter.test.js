@@ -292,3 +292,15 @@ test("a stray operated report cannot block an unrelated workflow",async()=>{
  await assert.rejects(l.step({type:"operated",summary:"x"},lead),/Transition not allowed/);
  assert.equal((await l.status("root")).phase,"implement");
 });
+
+test("a check that ends in a tool error is reported without rewriting history",async()=>{
+ const x=fixture(),l=x.create();await setup(l);await l.step({type:"candidate"},lead);
+ const history=[{role:"user",id:"message",content:[]}],ask=async()=>{const e={sessionID:"root",agent:"cerebri",messages:structuredClone(history),system:[]};await l.context(e);return e;};
+ const before=await ask();
+ const call={agent:"cerebri",sessionID:"root",tool:"shell",id:"call",input:{command:"npm test"}};
+ await l.before(call);await l.after({...call,status:"error",error:{message:"boom"}});
+ history.push({role:"assistant",content:[]},{role:"tool",content:[]});
+ const next=await ask();
+ assert.match(note(next),/"phase":"blocked"/);assert.match(note(next),/tool error/);
+ assert.deepEqual(next.messages.slice(0,before.messages.length),before.messages);
+});

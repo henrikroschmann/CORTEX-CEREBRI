@@ -310,7 +310,8 @@ export function createLifecycle(ctx,{capture,content,hash,inspect,prepare,now=()
           const content=event.result.content??JSON.stringify(event.result.output);
           event.result={...event.result,content:[...(typeof content==="string"?[{type:"text",text:content}]:content),{type:"text",
             text:"[Cerebri] phase: "+after.phase+(after.reason?"; "+after.reason:"")+(after.validationIssue?"; "+after.validationIssue:"")+(pendingChecks(after).length?"; other checks still pending":"")+". "+(NEXT[after.phase]??"")}]};
-        }
+        // A failed call has no result to carry it; the next request gets a note instead.
+        }else unreported.add(id);
       }else if(event.tool==="subagent"&&f.phase==="challenge"&&f.reviewLaunch===event.id&&!f.reviewChild&&event.input?.agent==="cerebri-critic"){
         const childID=event.status==="completed"?event.result?.output?.sessionID:null;
         if(!childID)await apply(id,f,{type:"block",reason:"Critic launch failed or returned no child identity"});
@@ -330,7 +331,7 @@ export function createLifecycle(ctx,{capture,content,hash,inspect,prepare,now=()
       return describeFlow(result);
     });
   }
-  const notes=new Map();
+  const notes=new Map(),unreported=new Set();
   async function context(event) {
     if(event.agent!=="cerebri")return;
     const activation=await activatePrompt(event);
@@ -352,7 +353,9 @@ export function createLifecycle(ctx,{capture,content,hash,inspect,prepare,now=()
     let seen=notes.get(event.sessionID);
     // Compaction or a rewritten history invalidates the pinned positions.
     if(!seen||seen.head!==head||seen.pinned.at(-1)?.index>history.length)seen={head,pinned:[],state:null};
-    if(activation||!seen.pinned.length||(history.at(-1)?.role==="user"&&seen.state!==state)){
+    const failed=unreported.delete(event.sessionID);
+    // "waiting" repeats on every request until old checks settle; it is not news.
+    if((activation&&activation!=="waiting")||failed||!seen.pinned.length||(history.at(-1)?.role==="user"&&seen.state!==state)){
       seen.pinned.push({index:history.length,message:{role:"user",content:[{type:"text",text:
         "[Cerebri workflow state, written by the plugin and not by the owner. Do not reply to this note.]\n"+[...lines,state].join("\n")}]}});
       seen.state=state;
