@@ -1,6 +1,6 @@
 # ADR 0005 — Engineering intelligence, not engineering runtime
 
-Status: owner-agreed direction, 2026-12-14; implementation and qualification pending. Supersedes [ADR 0003](0003-managed-lifecycle.md) for the next candidate, provisionally 0.2. Amends the state-source decision in [ADR 0004](0004-native-sidebar.md), retaining the native TUI. Existing alpha releases are unchanged.
+Status: owner-agreed direction, 2026-12-14; implementation candidate available, qualification pending. Supersedes [ADR 0003](0003-managed-lifecycle.md) for the next candidate, provisionally 0.2. Amends the state-source decision in [ADR 0004](0004-native-sidebar.md), retaining the native TUI. Existing alpha releases are unchanged.
 
 **Think deeper. Build less. Prove more.**
 

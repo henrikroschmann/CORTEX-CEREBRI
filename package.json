@@ -1,6 +1,6 @@
 {
   "name": "@henrikroschmann/cortex-cerebri",
-  "version": "0.1.0-alpha.3.8",
+  "version": "0.2.0-alpha.1",
   "type": "module",
   "description": "Original adaptive engineering methodology for OpenCode V2",
   "exports": {
@@ -8,7 +8,6 @@
     "./tui": "./tui/index.tsx"
   },
   "files": [
-    "core",
     "plugin",
     "tui",
     "skills",
@@ -21,8 +20,8 @@
     "@opencode/plugin": "2.5.1"
   },
   "scripts": {
-    "test": "node --test tests/*.test.js",
-    "check": "node --check plugin/index.js && node --check plugin/adapter.js && node --check core/policy.js && node --check core/knowledge.js && node --check core/lifecycle.js && node --check core/evidence.js && node --check core/operations.js && node --check plugin/lifecycle.js && node --check scripts/build.mjs && node --check scripts/check-pack.mjs && node --check scripts/packaged-orchestration.test.mjs && node --check scripts/bench/run.mjs && node --check scripts/bench/forward.mjs && node --check plugin/rpc.js && node --check plugin/view.js && node --check tui/model.js",
+    "test": "node --test tests/*.test.js scripts/packaged-orchestration.test.mjs",
+    "check": "node --check plugin/agents.js && node --check plugin/index.js && node --check plugin/view.js && node --check tui/model.js && node --check scripts/bench/forward.mjs && node --check scripts/bench/run.mjs && node --check scripts/build.mjs && node --check scripts/check-pack.mjs && node --check scripts/packaged-orchestration.test.mjs",
     "build": "node scripts/build.mjs"
   },
   "license": "UNLICENSED",

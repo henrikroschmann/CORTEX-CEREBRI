@@ -15,9 +15,9 @@ description: "Trace existing capabilities, reuse opportunities, callers and impa
 
 ## On-demand knowledge
 
-Call cerebri_knowledge with a single exact topic ID when its trigger applies. Do not load all references by default.
+Use the attached references below only when relevant.
 
-- investigate/reuse-impact — Reuse decision ladder and full change impact.
-- investigate/navigation-dependencies — Trace unfamiliar systems, hotspots and dependency decisions.
+- references/reuse-impact.md — Reuse decision ladder and full change impact.
+- references/navigation-dependencies.md — Trace unfamiliar systems, hotspots and dependency decisions.
 
 **Exit:** Grounded change boundary and reuse decision. Read-only investigators propose diagnostics rather than run shell.

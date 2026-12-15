@@ -15,9 +15,9 @@ description: "Trace root cause, test falsifiable hypotheses and stop failed-fix 
 
 ## On-demand knowledge
 
-Call cerebri_knowledge with a single exact topic ID when its trigger applies. Do not load all references by default.
+Use the attached references below only when relevant.
 
-- diagnose/causal-tracing — Backwards root cause tracing, boundary instrumentation and hypotheses.
-- diagnose/failure-escalation — Stop speculative attempts; distinguish environment, test and architectural failure.
+- references/causal-tracing.md — Backwards root cause tracing, boundary instrumentation and hypotheses.
+- references/failure-escalation.md — Stop speculative attempts; distinguish environment, test and architectural failure.
 
 **Exit:** Supported root cause and scoped fix, or uncertainty/blocker. Read-only roles propose checks for lead.

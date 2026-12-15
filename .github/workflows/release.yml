@@ -36,7 +36,17 @@ jobs:
           REQUESTED: ${{ inputs.version }}
         run: |
           set -euo pipefail
-          node -e 'const p=require("./package.json"); if(p.version!==process.env.REQUESTED||p.name!=="@henrikroschmann/cortex-cerebri"||p.private===true||p.publishConfig?.registry!=="https://npm.pkg.github.com") process.exit(1)'
+          node <<'NODE'
+          const assert = require("node:assert/strict");
+          const pkg = require("./package.json");
+          if (pkg.version !== process.env.REQUESTED) {
+            console.error(`::error file=package.json::Requested ${process.env.REQUESTED} but main contains ${pkg.version}. Merge the intended version before starting a new release run.`);
+            process.exit(1);
+          }
+          assert.equal(pkg.name, "@henrikroschmann/cortex-cerebri");
+          assert.notEqual(pkg.private, true);
+          assert.equal(pkg.publishConfig?.registry, "https://npm.pkg.github.com");
+          NODE
 
   build:
     needs: authorize-release
@@ -99,4 +109,4 @@ jobs:
           gh release create "v$REQUESTED" "henrikroschmann-cortex-cerebri-$REQUESTED.tgz" SHA256SUMS pack.json build-info.txt \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "Cerebri $REQUESTED" --prerelease --latest=false \
-            --notes "Experimental OpenCode 2.5.1 plugin. Tested packaged orchestration with simulated host; no production safety or comparative quality claim. Install from GitHub Packages using the alpha version. See docs/DISTRIBUTION.md for authentication and usage."
+            --notes "Experimental OpenCode 2.5.1 plugin. Tested packaged registration with simulated host; no production safety or comparative quality claim. Install from GitHub Packages using the alpha version. See docs/DISTRIBUTION.md for authentication and usage."
