@@ -4,7 +4,7 @@
 
 Cerebri is a lead engineer for OpenCode 2.5.1. Ask a question and get a direct answer. Ask for a fix and the lead looks for existing behavior to reuse, reproduces the problem and checks the smallest complete change. For substantial work an independent critic examines the final diff and asks what can still be removed.
 
-This is the unreleased [Operation Simplification](docs/OPERATION-SIMPLIFICATION.md) candidate. The package retains its alpha version for development. Published alpha builds behave differently. Native qualification and independent review remain open.
+This is the unreleased [Operation Simplification](docs/OPERATION-SIMPLIFICATION.md) candidate. The package version is `0.2.0-alpha.1`. Earlier alpha builds behave differently. Native qualification and independent review remain open.
 
 ## Work with the lead
 

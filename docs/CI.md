@@ -12,7 +12,7 @@ Requires Node >=22.19.0 and npm. Use `npm ci --ignore-scripts` when a reviewed l
 
 The build uses native npm pack (no transpiler or bundler), parses the manifest, verifies the required inventory and hashes the tarball. Outputs in dist/:
 
-- henrikroschmann-cortex-cerebri-0.1.0-alpha.3.8.tgz
+- henrikroschmann-cortex-cerebri-0.2.0-alpha.1.tgz
 - pack.json
 - SHA256SUMS
 

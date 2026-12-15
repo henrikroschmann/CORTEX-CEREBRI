@@ -1,6 +1,6 @@
 {
   "name": "@henrikroschmann/cortex-cerebri",
-  "version": "0.1.0-alpha.3.8",
+  "version": "0.2.0-alpha.1",
   "type": "module",
   "description": "Original adaptive engineering methodology for OpenCode V2",
   "exports": {
