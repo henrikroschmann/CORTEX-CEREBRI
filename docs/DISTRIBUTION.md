@@ -2,7 +2,7 @@
 
 > See the [candidate guide](../README.md) for local setup and migration.
 
-Package: `@henrikroschmann/cortex-cerebri`. Registry: https://npm.pkg.github.com. Current version: `0.2.0-alpha.1` (tagged `v0.2.0-alpha.1`). Confirm availability on the package page before relying on it. The plugin runtime ID remains cortex-cerebri.
+Package: `@henrikroschmann/cortex-cerebri`. Registry: https://npm.pkg.github.com. The examples below pin a previously published build. For newer releases use the exact version from [GitHub Releases](https://github.com/henrikroschmann/CORTEX-CEREBRI/releases). Confirm availability on the package page before relying on it. The plugin runtime ID remains cortex-cerebri.
 
 ## Install on another machine after publishing
 
@@ -37,8 +37,8 @@ If registry installation is unsuitable, use a verified GitHub release tarball, i
 
 ## Maintainer release procedure
 
-1. Merge reviewed changes and ensure the main CI job passes.
-2. On main, select Actions → Publish Cerebri alpha → Run workflow, enter the exact package.json version. CLI equivalent: gh workflow run release.yml --ref main -f version=0.2.0-alpha.1.
+1. For the next alpha in the current series, run `npm run release:prepare` once on a release branch. It increments the alpha number in both package.json and package-lock.json without creating a commit or tag. Review and commit both files, merge the PR and wait for main CI to pass.
+2. Start a fresh Publish Cerebri alpha run on main. From a clean, up-to-date main checkout, use `gh workflow run release.yml --ref main -f version=$(node -p 'require("./package.json").version')`. In the Actions UI, enter the exact package.json version. Rerunning an earlier failed job uses the old commit.
 3. The workflow rejects non-main refs, forks, non-alpha versions and version/registry mismatches. It calls the existing CI workflow and uses the exact tested tarball from that run, not a second build. The publishing job has packages:write and contents:write; validation jobs have read-only repository permissions.
 4. Publish using the repository GITHUB_TOKEN (no long-lived write token); verify registry integrity against the pack manifest, then create a GitHub prerelease and version tag with the tarball/checksum attached. Only the alpha npm distribution tag is used. Do not promote to latest until qualification.
 5. Check the package and release pages and install the exact version on a second machine. A package version cannot be overwritten. If publication succeeds but prerelease creation fails, verify the registry digest and create the missing GitHub prerelease with the original successful artifact and commit; do not blindly rerun publication.

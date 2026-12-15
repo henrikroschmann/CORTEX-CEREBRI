@@ -4,7 +4,7 @@
 
 Cerebri is a lead engineer for OpenCode 2.5.1. Ask a question and get a direct answer. Ask for a fix and the lead looks for existing behavior to reuse, reproduces the problem and checks the smallest complete change. For substantial work an independent critic examines the final diff and asks what can still be removed.
 
-This is the [Operation Simplification](docs/OPERATION-SIMPLIFICATION.md) alpha, version `0.2.0-alpha.1`. It is guidance and a sidebar on top of OpenCode, not a workflow engine: nothing forces a step to happen, so the sidebar shows what actually did. Earlier `0.1.0-alpha.3.x` builds were a managed lifecycle and behave differently. Native qualification and independent review remain open.
+This is the [Operation Simplification](docs/OPERATION-SIMPLIFICATION.md) alpha. See [package.json](package.json) for the version in this checkout. It is guidance and a sidebar on top of OpenCode, not a workflow engine: nothing forces a step to happen, so the sidebar shows what actually did. Earlier `0.1.0-alpha.3.x` builds were a managed lifecycle and behave differently. Native qualification and independent review remain open.
 
 ## Work with the lead
 
