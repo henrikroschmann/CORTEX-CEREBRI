@@ -1,6 +1,6 @@
 {
   "name": "@henrikroschmann/cortex-cerebri",
-  "version": "0.2.0-alpha.1",
+  "version": "0.2.0-alpha.2",
   "type": "module",
   "description": "Original adaptive engineering methodology for OpenCode V2",
   "exports": {
@@ -22,7 +22,8 @@
   "scripts": {
     "test": "node --test tests/*.test.js scripts/packaged-orchestration.test.mjs",
     "check": "node --check plugin/agents.js && node --check plugin/index.js && node --check plugin/view.js && node --check tui/model.js && node --check scripts/bench/forward.mjs && node --check scripts/bench/run.mjs && node --check scripts/build.mjs && node --check scripts/check-pack.mjs && node --check scripts/packaged-orchestration.test.mjs",
-    "build": "node scripts/build.mjs"
+    "build": "node scripts/build.mjs",
+    "release:prepare": "npm version prerelease --preid=alpha --no-git-tag-version --ignore-scripts"
   },
   "license": "UNLICENSED",
   "repository": {
