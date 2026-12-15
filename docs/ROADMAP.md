@@ -1,6 +1,6 @@
 # Roadmap and owner gates
 
-Updated 2026-12-14. The owner agreed to [ADR 0005](adr/0005-engineering-intelligence-not-runtime.md): engineering intelligence, not engineering runtime. Freeze alpha.3 feature development. Preserve the native TUI delivered by PR #11. The candidate is provisionally 0.2 and remains unreleased.
+Updated 2026-12-14. The owner agreed to [ADR 0005](adr/0005-engineering-intelligence-not-runtime.md): engineering intelligence, not engineering runtime. Freeze alpha.3 feature development. Preserve the native TUI delivered by PR #11. Version 0.2.0-alpha.1 is tagged; native qualification is still pending.
 
 | Track | Status | Exit evidence |
 | --- | --- | --- |
@@ -8,7 +8,7 @@ Updated 2026-12-14. The owner agreed to [ADR 0005](adr/0005-engineering-intellig
 | M1 baseline / M1.3 | BLOCKED | Independent qualified cases/graders, isolated host/model/config and frozen evaluation |
 | Alpha.1–3.8 | Historical implementation; experimental | Preserve Git history and previous packages; no professional-use recommendation |
 | Operation Cerebellum (native sidebar) | Existing implementation | Retain rendering/packaging; requalify native session data |
-| Operation Simplification | Unreleased candidate | [Initial measurements](NATIVE-CANDIDATE.md) recorded. Complete host qualification |
+| Operation Simplification | 0.2.0-alpha.1 (tagged alpha) | [Initial measurements](NATIVE-CANDIDATE.md) recorded. Complete host qualification |
 | Native qualification | Pending | Packed plugin on real OpenCode host; interaction, permissions, recovery, coexistence and sidebar cases |
 | Comparative evaluation | Blocked by baseline and host gates | Matched trials, hidden graders, actual quality, cost and usability |
 | Personal production use / release | Pending | Verified value, security/provider policy, license/distribution audit, reproducible installation and owner authorization |

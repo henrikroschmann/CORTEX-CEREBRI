@@ -28,18 +28,12 @@ Use `npm run build -- /absolute/output-directory` to choose another destination.
 
 Registration editors and session delivery are simulated. No live OpenCode host, model or security boundary qualification is implied.
 
-## Historical observed evidence (alpha.3)
-
-The [main run 49088227216](https://github.com/henrikroschmann/CORTEX-CEREBRI/actions/runs/49088227216) at commit `78a938332a53d92e86959f2e955c42c604bf5915` completed successfully on 2026-12-13. Job 150998577784 reported 54/54 Node tests, 1/1 packed orchestration test, 34 packaged files (33 required), and successful artifact upload. Artifact 16664989092 was downloaded and its ZIP SHA-256 matched GitHub metadata; the contained tarball matched its SHA256SUMS (658925798030d5036a814c2eac4a6588ca76df2d254342e9269e1ecbc40fc7ce). This is historical evidence for alpha.3, not the new revision.
-
-The run emitted EBADENGINE warnings: @effect/platform-node 4.1.0, @effect/platform-node-shared 4.1.0 and undici 8.14.1 required Node >=22.19.0 while CI used 22.16.0. Alpha.3.1 aligns the engine declaration and CI pin and enables strict enforcement in repository and consumer installs. The old build itself did not fail. Deprecation warnings in upstream transitive dependencies also remain; do not silently override upstream dependency contracts.
-
 ## Reproducibility and promotion
 
-No committed lockfile exists yet. The prior successful artifact contains build and consumer locks; review and commit a build lock before claiming immutable transitive resolution. CI retains newly resolved locks; it does not write to the repository or publish. Node version and direct SDK are pinned, but transitive versions can change without a checked-in lock. A strict install can fail on future dependency drift, which should be investigated rather than bypassed.
+`package-lock.json` is committed and CI installs with `npm ci`, so transitive versions are fixed. Node version and the direct SDK are pinned and engine checks are strict. A strict install that fails on dependency drift should be investigated, not bypassed. Review the lockfile diff in any change that touches it.
 
-Use the stable check name **Build and orchestration** as a required PR check after successful qualification, with owner/admin authorization. Native OpenCode 2.5.1 qualification remains a separate gate in [LIFECYCLE.md](LIFECYCLE.md). M1.3 is still blocked.
+Use the stable check name **Build and orchestration** as a required PR check after successful qualification, with owner/admin authorization. Native OpenCode 2.5.1 qualification remains a separate gate described in [Operation Simplification](OPERATION-SIMPLIFICATION.md#native-interaction-acceptance-matrix). M1.3 is still blocked.
 
-## Alpha.3.2 distribution
+## Distribution
 
-CI is callable by the manual release workflow, which publishes only the exact tested artifact using a separate write-permission job. Regular CI never publishes. See [distribution](DISTRIBUTION.md) for registry, release authorization and recovery. The earlier alpha.3 and alpha.3.1 evidence is historical; scoped package import and build must pass fresh CI.
+CI is callable by the manual release workflow, which publishes only the exact tested artifact using a separate write-permission job. Regular CI never publishes. See [distribution](DISTRIBUTION.md) for registry, release authorization and recovery.

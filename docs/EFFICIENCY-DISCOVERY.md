@@ -1,5 +1,7 @@
 # Operation Efficiency & Intelligence: discovery
 
+> Historical evidence. It measured the alpha.3 managed lifecycle, which 0.2 removed ([ADR 0005](adr/0005-engineering-intelligence-not-runtime.md)). Mentions of `cerebri_route`, `cerebri_step`, `plugin/lifecycle.js` and the alpha.3 lifecycle doc refer to the `v0.1.0-alpha.3.7` tag. The numbers still support the finding that ceremony costs time on tiny tasks.
+
 Status: change 1 implemented on a local branch; the rest **awaiting owner review**. Measured on the PR #7 branch (a9a7b26), which is not merged and not host-qualified.
 
 ## Method and limits
@@ -85,7 +87,7 @@ For #1, putting state only in tool results is the simplest; appending it as the 
 
 ## Change 1: implemented and measured
 
-Branch `perf/stable-system-prompt`. Constant system text; state travels in tool results; plugin notes are pinned at user-message boundaries (see "Context delivery" in `LIFECYCLE.md`). The first attempt, appending the state to each request, got no cache hits at all and was slower than before.
+Branch `perf/stable-system-prompt`. Constant system text; state travels in tool results; plugin notes are pinned at user-message boundaries (see "Context delivery" in the alpha.3 lifecycle doc). The first attempt, appending the state to each request, got no cache hits at all and was slower than before.
 
 Repeat with `scripts/bench/run.mjs`, three runs per cell, all 27 successful:
 

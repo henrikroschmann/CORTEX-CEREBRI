@@ -1,5 +1,7 @@
 # Pre-development challenge
 
+> Historical, written before development. Its lifecycle option was built in alpha.3 and removed in 0.2 ([ADR 0005](adr/0005-engineering-intelligence-not-runtime.md)).
+
 Ten exercises, proposed analysis rather than empirical results. Consultant interview remains open.
 
 ## 1. Rival test
