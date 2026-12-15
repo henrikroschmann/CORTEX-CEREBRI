@@ -3,7 +3,7 @@
 **Cortex Cerebri — Engineering intelligence for coding agents.**  
 Think deeper. Build less. Prove more.
 
-Current target direction, 2026-12-14: [ADR 0005](adr/0005-engineering-intelligence-not-runtime.md) supersedes managed execution in ADR 0003. OpenCode owns execution; Cerebri owns engineering intelligence. The existing alpha is unchanged pending implementation of [Operation Simplification](OPERATION-SIMPLIFICATION.md). Historical records remain evidence of earlier decisions.
+Current target direction, 2026-12-14: [ADR 0005](adr/0005-engineering-intelligence-not-runtime.md) supersedes managed execution in ADR 0003. OpenCode owns execution; Cerebri owns engineering intelligence. The unreleased candidate implements the architectural reset in [Operation Simplification](OPERATION-SIMPLIFICATION.md). Historical records remain evidence of earlier decisions.
 
 ## Problem and audience
 

@@ -29,4 +29,4 @@ Findings include severity, file/line or concrete observation, violated requireme
 
 CI builds and tests the package; branch protection remains a separate owner/admin gate. Neither is an LLM promise. Implementer cannot control hidden graders, required checks, approval credentials or release gates. Worktrees are edit isolation, not a sandbox. Reviewer write/shell/MCP permissions, filesystem/process/network boundaries and provider confidentiality need validation. AI review is not human approval or certification.
 
-These are enduring engineering principles. See [ADR 0005](adr/0005-engineering-intelligence-not-runtime.md) for the target direction, LIFECYCLE.md for historical/current alpha controls, and CI.md for build evidence.
+These are enduring engineering principles. See [ADR 0005](adr/0005-engineering-intelligence-not-runtime.md) for the target direction, LIFECYCLE.md for historical alpha controls, and CI.md for build evidence.

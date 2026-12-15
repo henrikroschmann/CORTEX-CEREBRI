@@ -74,7 +74,7 @@ jobs:
           npm ls @opencode/plugin --all
           cp package-lock.json "$RUNNER_TEMP/cerebri-build/consumer-package-lock.json"
 
-      - name: Packaged orchestration (real SDK import, simulated host)
+      - name: Packaged registration (real SDK import, simulated host)
         shell: bash
         run: |
           set -euo pipefail

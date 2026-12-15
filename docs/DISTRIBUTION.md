@@ -1,5 +1,7 @@
 # Distribution and releases
 
+> Historical alpha instructions. Use the [candidate guide](../README.md) for this checkout.
+
 Package: `@henrikroschmann/cortex-cerebri`. Registry: https://npm.pkg.github.com. Candidate version: `0.1.0-alpha.3.8`. This is a package-distribution candidate; availability must be confirmed by a successful release run. The plugin runtime ID remains cortex-cerebri; the alpha.3.5 revision fixes conversational request handoff.
 
 ## Install on another machine after publishing

@@ -15,9 +15,9 @@ description: "Design deep cohesive modules, compare interfaces and protect actua
 
 ## On-demand knowledge
 
-Call cerebri_knowledge with a single exact topic ID when its trigger applies. Do not load all references by default.
+Use the attached references below only when relevant.
 
-- design/module-depth — Module depth, deletion test, seams and dependency classification.
-- design/competing-designs — Compare genuinely different designs and targeted architecture improvements.
+- references/module-depth.md — Module depth, deletion test, seams and dependency classification.
+- references/competing-designs.md — Compare genuinely different designs and targeted architecture improvements.
 
 **Exit:** Chosen design, contract/invariants, test seam, rejected alternatives and unresolved risks.
