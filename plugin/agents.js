@@ -48,6 +48,7 @@ export function permissions(id, role) {
       rule("edit", "*", "allow"), rule("shell", "*", "ask"), rule("question", "*", "allow"),
       ...Object.keys(specialists).map(name => rule("subagent", name, "allow")),
     ] : []),
-    ...[".env", "*.env", "*.env.*", "*/.env", "*/.env.*", "**/.env", "**/.env.*"].map(path => rule("read", path, "deny")),
+    ...[".env", "*.env", "*.env.*", "*/.env", "*/.env.*", "**/.env", "**/.env.*"]
+      .flatMap(path => ["read", "edit"].map(action => rule(action, path, "deny"))),
   ];
 }

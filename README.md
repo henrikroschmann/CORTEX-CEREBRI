@@ -4,7 +4,7 @@
 
 Cerebri is a lead engineer for OpenCode 2.5.1. Ask a question and get a direct answer. Ask for a fix and the lead looks for existing behavior to reuse, reproduces the problem and checks the smallest complete change. For substantial work an independent critic examines the final diff and asks what can still be removed.
 
-This is the unreleased [Operation Simplification](docs/OPERATION-SIMPLIFICATION.md) candidate. The package version is `0.2.0-alpha.1`. Earlier alpha builds behave differently. Native qualification and independent review remain open.
+This is the [Operation Simplification](docs/OPERATION-SIMPLIFICATION.md) alpha, version `0.2.0-alpha.1`. It is guidance and a sidebar on top of OpenCode, not a workflow engine: nothing forces a step to happen, so the sidebar shows what actually did. Earlier `0.1.0-alpha.3.x` builds were a managed lifecycle and behave differently. Native qualification and independent review remain open.
 
 ## Work with the lead
 
@@ -25,17 +25,17 @@ Eight native skills cover Understand, Investigate, Design, Plan, Implement, Diag
 Use Node 22.19.0 or newer. From this checkout run the following.
 
 ```sh
-npm install --ignore-scripts --engine-strict
+npm ci --ignore-scripts --engine-strict
 npm run check
 npm test
 npm run build
 ```
 
-Merge the plugin entry from [examples/opencode.json](examples/opencode.json) into a disposable project's configuration with the absolute checkout path. Keep the checkout outside the project. Use a synthetic Git fixture with an initial commit and an approved model. Restart OpenCode. Omit default settings to keep Build as your usual agent. Optional `models` maps registered agent IDs to `provider/model[#variant]` strings. The [sidebar](docs/SIDEBAR.md) loads from the same package.
+Merge the plugin entry from [examples/opencode.json](examples/opencode.json) into a disposable project's configuration with the absolute checkout path. Keep the checkout outside the project. Use a synthetic Git fixture with an initial commit and an approved model. Restart OpenCode. Omit default settings to keep Build as your usual agent. Optional `models` maps registered agent IDs to `provider/model[#variant]` strings. The [sidebar](docs/SIDEBAR.md) loads from the same package and shows what happened: pending approvals, running tool, skills loaded, tool counts, tokens and specialist outcomes.
 
 ## Moving from alpha.3
 
-Finish or stop active work. Preserve your branches, dirty files, previous package and configuration. Remove autoContinue, reserved implementer model settings and shortcuts for managed approval, status, resume and cancel. Point the plugin at this checkout and start a fresh native session. Old workflow storage stays untouched and unused. To roll back, restore the previous package and configuration and restart in a fresh session. The [old alpha limitations](docs/LIFECYCLE.md) return with that version.
+Finish or stop active work. Preserve your branches, dirty files, previous package and configuration. Remove autoContinue, reserved implementer model settings and shortcuts for managed approval, status, resume and cancel. Point the plugin at this checkout and start a fresh native session. Old workflow storage stays untouched and unused. To roll back, restore the previous package and configuration and restart in a fresh session. The old lifecycle documentation lives in that version's tag (`v0.1.0-alpha.3.7`), not in this tree.
 
 ## Optional Plannotator review
 

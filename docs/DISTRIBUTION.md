@@ -2,7 +2,7 @@
 
 > See the [candidate guide](../README.md) for local setup and migration.
 
-Package: `@henrikroschmann/cortex-cerebri`. Registry: https://npm.pkg.github.com. Candidate version: `0.2.0-alpha.1`. This is a package-distribution candidate; availability must be confirmed by a successful release run. The plugin runtime ID remains cortex-cerebri.
+Package: `@henrikroschmann/cortex-cerebri`. Registry: https://npm.pkg.github.com. Current version: `0.2.0-alpha.1` (tagged `v0.2.0-alpha.1`). Confirm availability on the package page before relying on it. The plugin runtime ID remains cortex-cerebri.
 
 ## Install on another machine after publishing
 
@@ -45,6 +45,6 @@ If registry installation is unsuitable, use a verified GitHub release tarball, i
 
 GitHub Packages defaults to private package visibility even if the linked repository is public. Review package settings and explicitly decide whether to make the package public; public visibility is irreversible. This workflow does not change repository or package visibility. The owner has authorized package distribution, not selection of a public source license: package metadata uses UNLICENSED pending an explicit license decision. Retain all third-party notices. Do not advertise as open source until the owner selects a license and completes the distribution audit.
 
-A reviewed transitive lockfile remains outstanding. The release build records the resolved locks as CI evidence; no claim of identical future dependency resolution. The release does not establish live host qualification or engineering superiority.
+The committed `package-lock.json` fixes transitive versions for the build. The release does not establish live host qualification or engineering superiority.
 
 References: [GitHub npm registry](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-npm-registry), [OpenCode plugins](https://opencode.ai/docs/plugins), [CI](CI.md), [native candidate](NATIVE-CANDIDATE.md).

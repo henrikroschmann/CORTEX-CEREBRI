@@ -1,10 +1,10 @@
 # Operation Cortex — engineering knowledge synthesis
 
-2026-12-12. Candidate alpha.2, not behavior-qualified. Owner requested deeper knowledge behind the existing eight skills rather than a larger skill/agent collection. Preserve alpha.1 as compact comparator. M1.3 exit remains blocked.
+2026-12-12. Written for alpha.2; 0.2 keeps the skills and references and drops the retrieval tool. Not behavior-qualified. Owner requested deeper knowledge behind the existing eight skills rather than a larger skill/agent collection. Preserve alpha.1 as compact comparator. M1.3 exit remains blocked.
 
 ## Architecture
 
-Eight core skills contain activation, actionable method, targeted reference IDs and exit criteria. Sixteen references (two per skill) carry techniques, examples, countermeasures and stop rules. One native read-only cerebri_knowledge tool retrieves a single exact topic, checks caller role against existing skill allowlists, and exposes no arbitrary path/network/list-all operation. All documents are resident in plugin memory at setup; none of their bodies is automatically injected into model prompts. Role access is not proof the right reference was selected. No new agents, orchestrator, external dependencies or automatic updates.
+Eight core skills contain activation, actionable method, targeted reference IDs and exit criteria. Sixteen references (two per skill) carry techniques, examples, countermeasures and stop rules. Since 0.2 the native `skill` tool delivers a skill with its two references in one call; there is no custom retrieval tool. Role access is not proof the right reference was selected. No new agents, orchestrator, external dependencies or automatic updates.
 
 ## Mechanism coverage and behavioral qualification (probes not run)
 

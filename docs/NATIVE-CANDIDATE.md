@@ -32,3 +32,7 @@ Used OpenCode 2.5.1 and @plannotator/opencode 0.29.31 on Linux with the [example
 5. In separate sessions the native skill tool delivered all eight IDs and all sixteen distinct installed reference bodies exactly once. A read of a synthetic .env returned permission.rejected. These are specific observations, not proof of filesystem isolation.
 
 Still open are human Inbox approval and clarification, independent model and human review, denial of a push, remaining native matrix cases and other platforms. None of these probes used comparative cases or graders.
+
+## Update after owner review
+
+The sidebar now also shows pending approvals, the running tool, loaded skills, tool counts, usage and specialist outcomes, all from host data ([SIDEBAR.md](SIDEBAR.md)). `package-lock.json` is committed. Environment files can no longer be edited by Cerebri agents either, and `tests/permissions.test.js` checks the rule structure. These changes have unit tests only. They have not been run in a native host.

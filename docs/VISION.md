@@ -3,7 +3,7 @@
 **Cortex Cerebri — Engineering intelligence for coding agents.**  
 Think deeper. Build less. Prove more.
 
-Current target direction, 2026-12-14: [ADR 0005](adr/0005-engineering-intelligence-not-runtime.md) supersedes managed execution in ADR 0003. OpenCode owns execution; Cerebri owns engineering intelligence. The unreleased candidate implements the architectural reset in [Operation Simplification](OPERATION-SIMPLIFICATION.md). Historical records remain evidence of earlier decisions.
+Current target direction, 2026-12-14: [ADR 0005](adr/0005-engineering-intelligence-not-runtime.md) supersedes managed execution in ADR 0003. OpenCode owns execution; Cerebri owns engineering intelligence. Version 0.2.0-alpha.1 implements the architectural reset in [Operation Simplification](OPERATION-SIMPLIFICATION.md). Historical records remain evidence of earlier decisions.
 
 ## Problem and audience
 
@@ -15,7 +15,7 @@ Own a cohesive, risk-adaptive methodology and original engineering knowledge. Di
 
 ## Intended experience
 
-Select Cerebri or invoke /cerebri with a goal. One lead investigates existing mechanisms, plans proportionately, implements, gathers evidence and seeks independent review for substantive work. Consequential decisions remain with the owner. Native OpenCode controls support the workflow. Preserve the recently delivered TUI sidebar for lead, specialist and advisory progress visibility; never require a second approval or make display state an execution authority. The new candidate remains unimplemented and unqualified.
+Select Cerebri or invoke /cerebri with a goal. One lead investigates existing mechanisms, plans proportionately, implements, gathers evidence and seeks independent review for substantive work. Consequential decisions remain with the owner. Native OpenCode controls support the workflow. Preserve the recently delivered TUI sidebar for lead, specialist and advisory progress visibility; never require a second approval or make display state an execution authority. The sidebar shows observed facts only; it is unqualified on Windows and on real models.
 
 ## Scope and non-goals
 
